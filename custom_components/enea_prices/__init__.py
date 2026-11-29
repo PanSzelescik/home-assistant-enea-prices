@@ -22,6 +22,7 @@ from .const import (
     CONF_CONTRACT_POWER,
     CONF_PHASES,
     CONF_PRICE_CHANGES,
+    CONF_PROSUMER,
     CONF_TARIFF,
     CONTRACT_POWER_ANNUAL_KWH,
     CONTRACT_POWER_PHASES,
@@ -34,6 +35,7 @@ from .tariffs import (
     PriceChange,
     TariffGroup,
     Zone,
+    for_prosumer,
     invoice_price_to_energy,
     polish_holidays,
     with_contract_power,
@@ -51,6 +53,8 @@ class EneaPricesRuntimeData:
     billing_months: int
     contract_power: float | None = None
     """Contracted power in kW of a contract_power group (C11); None for the G groups."""
+    prosumer: bool = False
+    """True when the tariff's seller fee is a prosumer's (already applied to tariff)."""
     akcyza: float = AKCYZA
     """Excise duty per kWh, netto.  Here for the enea integration, which adds it
     to the energy price; it used to dig the constant out of sys.modules."""
@@ -106,11 +110,13 @@ def build_tariff(
     tariff_name: str,
     price_changes: list[Mapping[str, Any]] | None,
     contract_power: float | None = None,
+    prosumer: bool = False,
 ) -> TariffGroup:
     """Return the tariff group of an entry, priced by its history of price changes.
 
     A contract_power group also gets its fixed network fee for the entry's
-    contracted power.
+    contracted power, and a prosumer the tariff's monthly seller fee for
+    prosumers – before the price changes, whose offers replace that fee.
     """
     group = TARIFFS[tariff_name]
     changes = [price_change_from_data(change) for change in price_changes or []]
@@ -122,6 +128,8 @@ def build_tariff(
         )
     if group.contract_power and contract_power is not None:
         group = with_contract_power(group, contract_power)
+    if prosumer:
+        group = for_prosumer(group)
     return with_price_changes(group, changes) if changes else group
 
 
@@ -129,7 +137,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: EneaPricesConfigEntry) -
     """Set up Enea Ceny from a config entry."""
     tariff_name: str = entry.data[CONF_TARIFF]
     contract_power: float | None = entry.data.get(CONF_CONTRACT_POWER)
-    group = build_tariff(tariff_name, entry.data.get(CONF_PRICE_CHANGES), contract_power)
+    prosumer: bool = entry.data.get(CONF_PROSUMER, False)
+    group = build_tariff(
+        tariff_name, entry.data.get(CONF_PRICE_CHANGES), contract_power, prosumer
+    )
     # The sensors look holidays up on the event loop; the first lookup imports.
     await hass.async_add_executor_job(polish_holidays, dt_util.now().year)
 
@@ -139,6 +150,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: EneaPricesConfigEntry) -
         annual_kwh=entry.data.get(CONF_ANNUAL_KWH, CONTRACT_POWER_ANNUAL_KWH),
         billing_months=entry.data[CONF_BILLING_MONTHS],
         contract_power=contract_power,
+        prosumer=prosumer,
     )
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)

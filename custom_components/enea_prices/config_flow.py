@@ -10,6 +10,7 @@ import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult
 from homeassistant.util import dt as dt_util
 from homeassistant.helpers.selector import (
+    BooleanSelector,
     DateSelector,
     NumberSelector,
     NumberSelectorConfig,
@@ -30,6 +31,7 @@ from .const import (
     CONF_CONTRACT_POWER,
     CONF_PHASES,
     CONF_PRICE_CHANGES,
+    CONF_PROSUMER,
     CONF_TARIFF,
     DEFAULT_ANNUAL_KWH,
     DEFAULT_BILLING_MONTHS,
@@ -128,10 +130,12 @@ class EneaPricesConfigFlow(ConfigFlow, domain=DOMAIN):
                     ),
                 ),
             )
+        # The prosumer question only where the tariff charges prosumers apart.
+        asks_prosumer = TARIFFS[self._tariff_name].prices_prosumers_apart
         if hint is None:
             return self.async_show_form(
                 step_id="details",
-                data_schema=_details_schema(),
+                data_schema=_details_schema(default_prosumer=False if asks_prosumer else None),
             )
 
         defaults = form_defaults(hint)
@@ -141,6 +145,7 @@ class EneaPricesConfigFlow(ConfigFlow, domain=DOMAIN):
                 default_phases=defaults.get(CONF_PHASES, DEFAULT_PHASES),
                 default_annual_kwh=defaults.get(CONF_ANNUAL_KWH, DEFAULT_ANNUAL_KWH),
                 default_billing_months=defaults.get(CONF_BILLING_MONTHS, DEFAULT_BILLING_MONTHS),
+                default_prosumer=defaults.get(CONF_PROSUMER, False) if asks_prosumer else None,
             ),
             description_placeholders=_hint_placeholders(hint),
         )
@@ -181,6 +186,11 @@ class EneaPricesConfigFlow(ConfigFlow, domain=DOMAIN):
             # is shown as the option of its bracket.
             default_annual_kwh=annual_kwh_option(entry.data[CONF_ANNUAL_KWH]),
             default_billing_months=str(entry.data[CONF_BILLING_MONTHS]),
+            default_prosumer=(
+                entry.data.get(CONF_PROSUMER, False)
+                if TARIFFS[entry.data[CONF_TARIFF]].prices_prosumers_apart
+                else None
+            ),
         )
         hint = meter_hint(self.hass, entry.data[CONF_TARIFF])
         if hint is None:
@@ -400,6 +410,7 @@ def _hint_placeholders(hint: MeterHint) -> dict[str, str]:
         "annual_until": (
             _UNKNOWN if hint.annual_kwh_until is None else hint.annual_kwh_until.isoformat()
         ),
+        "prosumer": _UNKNOWN if hint.prosumer is None else ("tak" if hint.prosumer else "nie"),
     }
 
 
@@ -430,11 +441,14 @@ def _details_from_input(user_input: dict[str, Any]) -> dict[str, Any]:
             CONF_CONTRACT_POWER: float(user_input[CONF_CONTRACT_POWER]),
             CONF_BILLING_MONTHS: int(user_input[CONF_BILLING_MONTHS]),
         }
-    return {
+    details: dict[str, Any] = {
         CONF_PHASES: int(user_input[CONF_PHASES]),
         CONF_ANNUAL_KWH: int(user_input[CONF_ANNUAL_KWH]),
         CONF_BILLING_MONTHS: int(user_input[CONF_BILLING_MONTHS]),
     }
+    if CONF_PROSUMER in user_input:
+        details[CONF_PROSUMER] = bool(user_input[CONF_PROSUMER])
+    return details
 
 
 def _power_schema(
@@ -472,30 +486,36 @@ def _details_schema(
     default_phases: str = DEFAULT_PHASES,
     default_annual_kwh: str = DEFAULT_ANNUAL_KWH,
     default_billing_months: str = DEFAULT_BILLING_MONTHS,
+    default_prosumer: bool | None = None,
 ) -> vol.Schema:
-    """Build the installation details schema, optionally pre-filled with existing values."""
-    return vol.Schema(
-        {
-            vol.Required(CONF_PHASES, default=default_phases): SelectSelector(
-                SelectSelectorConfig(
-                    options=PHASES_OPTIONS,
-                    mode=SelectSelectorMode.DROPDOWN,
-                )
-            ),
-            vol.Required(CONF_ANNUAL_KWH, default=default_annual_kwh): SelectSelector(
-                SelectSelectorConfig(
-                    options=ANNUAL_KWH_OPTIONS,
-                    mode=SelectSelectorMode.DROPDOWN,
-                )
-            ),
-            vol.Required(CONF_BILLING_MONTHS, default=default_billing_months): SelectSelector(
-                SelectSelectorConfig(
-                    options=BILLING_OPTIONS,
-                    mode=SelectSelectorMode.DROPDOWN,
-                )
-            ),
-        }
-    )
+    """Build the installation details schema, optionally pre-filled with existing values.
+
+    The prosumer field is there only with a default_prosumer: a group whose
+    tariff charges every customer the same leaves it out.
+    """
+    fields: dict[Any, Any] = {
+        vol.Required(CONF_PHASES, default=default_phases): SelectSelector(
+            SelectSelectorConfig(
+                options=PHASES_OPTIONS,
+                mode=SelectSelectorMode.DROPDOWN,
+            )
+        ),
+        vol.Required(CONF_ANNUAL_KWH, default=default_annual_kwh): SelectSelector(
+            SelectSelectorConfig(
+                options=ANNUAL_KWH_OPTIONS,
+                mode=SelectSelectorMode.DROPDOWN,
+            )
+        ),
+        vol.Required(CONF_BILLING_MONTHS, default=default_billing_months): SelectSelector(
+            SelectSelectorConfig(
+                options=BILLING_OPTIONS,
+                mode=SelectSelectorMode.DROPDOWN,
+            )
+        ),
+    }
+    if default_prosumer is not None:
+        fields[vol.Required(CONF_PROSUMER, default=default_prosumer)] = BooleanSelector()
+    return vol.Schema(fields)
 
 
 def _contract_zones(group: TariffGroup) -> list[Zone]:

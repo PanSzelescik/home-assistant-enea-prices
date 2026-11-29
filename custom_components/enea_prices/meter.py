@@ -1,16 +1,18 @@
 """What the Enea Licznik integration knows about the meter an entry prices.
 
 The enea integration reads the meter off the Portal Odbiorcy Enea and works out
-the installation facts this integration asks for: phases, billing period length
-and yearly consumption.  They are read here to pre-fill the forms, the same way
-enea reads this integration — duck typing on the coordinator in runtime_data,
-no import — so either integration works without the other, and with an older
-version of it that does not offer the facts yet.
+the installation facts this integration asks for: phases, billing period length,
+yearly consumption and whether the customer is a prosumer.  They are read here
+to pre-fill the forms, the same way enea reads this integration — duck typing
+on the coordinator in runtime_data, no import — so either integration works
+without the other, and with an older version of it that does not offer the
+facts yet.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
+from typing import Any
 
 from homeassistant.core import HomeAssistant
 
@@ -20,6 +22,7 @@ from .const import (
     CONF_ANNUAL_KWH,
     CONF_BILLING_MONTHS,
     CONF_PHASES,
+    CONF_PROSUMER,
     ENEA_DOMAIN,
     PHASES_OPTIONS,
 )
@@ -38,6 +41,8 @@ class MeterHint:
     billing_months: int | None = None
     annual_kwh: float | None = None
     annual_kwh_until: date | None = None
+    prosumer: bool | None = None
+    """The portal's PPE type; None from an enea version that does not report it."""
 
 
 def _tariff_key(name: str | None) -> str | None:
@@ -61,6 +66,7 @@ def meter_hints(hass: HomeAssistant) -> list[MeterHint]:
         if tariff is None:
             continue
         detected = getattr(coordinator, "detected_installation", None)
+        prosumer = getattr(coordinator, "prosumer", None)
         hints.append(
             MeterHint(
                 tariff=tariff,
@@ -68,6 +74,7 @@ def meter_hints(hass: HomeAssistant) -> list[MeterHint]:
                 billing_months=getattr(detected, "billing_months", None),
                 annual_kwh=getattr(detected, "annual_kwh", None),
                 annual_kwh_until=getattr(detected, "annual_kwh_until", None),
+                prosumer=prosumer if isinstance(prosumer, bool) else None,
             )
         )
     return hints
@@ -99,15 +106,17 @@ def annual_kwh_option(annual_kwh: float) -> str:
     return highest
 
 
-def form_defaults(hint: MeterHint) -> dict[str, str]:
+def form_defaults(hint: MeterHint) -> dict[str, Any]:
     """Return the details form values a meter settles, as the selectors take them."""
-    defaults: dict[str, str] = {}
+    defaults: dict[str, Any] = {}
     if hint.phases is not None and str(hint.phases) in _values(PHASES_OPTIONS):
         defaults[CONF_PHASES] = str(hint.phases)
     if hint.billing_months is not None and str(hint.billing_months) in _values(BILLING_OPTIONS):
         defaults[CONF_BILLING_MONTHS] = str(hint.billing_months)
     if hint.annual_kwh is not None:
         defaults[CONF_ANNUAL_KWH] = annual_kwh_option(hint.annual_kwh)
+    if hint.prosumer is not None:
+        defaults[CONF_PROSUMER] = hint.prosumer
     return defaults
 
 

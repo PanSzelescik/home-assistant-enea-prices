@@ -42,7 +42,8 @@ async def test_sensors_report_the_prices_in_force(hass):
     assert state(hass, "G12", "night_price_total") == "0.4717"
     assert state(hass, "G12", "quality_fee") == "0.0332"
     assert state(hass, "G12", "valid_from") == "2026-02-01"
-    assert state(hass, "G12", "valid_until") == "2026-12-31"
+    # The period ends where the operator stopped charging the subscription.
+    assert state(hass, "G12", "valid_until") == "2026-09-30"
 
 
 async def test_zone_changes_at_the_scheduled_hour(hass, clock, triggers):

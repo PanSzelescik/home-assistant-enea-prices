@@ -148,9 +148,10 @@ def test_a_tariff_group_without_changes_is_the_bundled_table() -> None:
     assert build_tariff("G12", None) is TARIFFS["G12"]
 
 
-async def test_the_trade_fee_sensor_exists_only_with_a_contract(platform) -> None:
-    without = await platform("G12")
-    assert not [e for e in without.entities if str(e.unique_id).endswith("-monthly_trade_fee")]
+async def test_the_seller_fee_sensor_exists_with_the_tariff_and_with_a_contract(platform) -> None:
+    """The tariff has the seller's subscription from 2 December 2026, an offer its trade fee."""
+    tariff = await platform("G12")
+    assert tariff.sensor("monthly_trade_fee").unique_id == "enea_prices-G12-monthly_trade_fee"
 
     contract = await platform("G12sezON", [SEZON_CHANGE])
     assert contract.sensor("monthly_trade_fee").unique_id == "enea_prices-G12sezON-monthly_trade_fee"

@@ -21,6 +21,9 @@ CONF_ANNUAL_KWH = "annual_kwh"
 CONF_BILLING_MONTHS = "billing_months"
 # Moc umowna w kW – tylko grupy z TariffGroup.contract_power (C11), zamiast faz i zużycia.
 CONF_CONTRACT_POWER = "contract_power"
+# Prosument płaci wyższy abonament sprzedawcy (TariffGroup.prices_prosumers_apart).
+# Brak klucza = nie (wpisy sprzed tej opcji).
+CONF_PROSUMER = "prosumer"
 
 # Historia cen energii klienta: taryfa URE ↔ oferty rynkowe.  Lista posortowana po dacie;
 # każda zmiana obowiązuje do następnej, przed pierwszą – taryfa.  Brak klucza = sama taryfa.

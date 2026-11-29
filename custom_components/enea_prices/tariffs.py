@@ -103,9 +103,15 @@ class MonthlyFees:
     transition_500_1200: float = 0.0
     transition_gt1200: float = 0.0
 
-    # Opłata handlowa sprzedawcy.  Taryfa URE dla grup G jej nie zna (0.0, ustawia ją
-    # dopiero with_price_changes); taryfa Enea S.A. dla grup C ma własną (35 zł/mies.).
+    # Miesięczna opłata sprzedawcy: opłata handlowa oferty (ustawia ją with_price_changes),
+    # obsługa handlowa taryfy Enea dla grup C (35 zł/mies.), a od 2.12.2026 abonament
+    # z taryfy URE dla grup G.  Jedno pole, bo Enea pobiera jedno albo drugie: klient
+    # oferty z opłatą handlową abonamentu nie płaci.  Na fakturze oba są w części
+    # „sprzedaż energii”, tak jak liczy je integracja enea.
     trade: float = 0.0
+    # Abonament prosumenta, gdy taryfa go wyróżnia (od 2.12.2026: 7,94 zamiast 5,30).
+    # for_prosumer przepisuje go do trade; None – ta sama stawka dla wszystkich.
+    trade_prosumer: float | None = None
 
     # Składnik stały stawki sieciowej grup C, zł/kW/mies.: mnożony przez moc umowną
     # (taryfa Enea Operator pkt 3.1.5).  with_contract_power wpisuje iloczyn do
@@ -253,6 +259,11 @@ class TariffGroup:
     energy price, entered once and applied to every zone.
     """
 
+    @property
+    def prices_prosumers_apart(self) -> bool:
+        """True when some period charges a prosumer another monthly fee (see for_prosumer)."""
+        return any(period.monthly.trade_prosumer is not None for period in self.periods)
+
     def get_period_for_date(self, d: date) -> TariffPeriod | None:
         """Return the period active on the given date, or None."""
         for period in self.periods:
@@ -353,10 +364,34 @@ def with_price_changes(group: TariffGroup, changes: list[PriceChange]) -> Tariff
                         zone: replace(pricing, energy=change.energy[zone])
                         for zone, pricing in piece.zones.items()
                     },
-                    monthly=replace(piece.monthly, trade=change.trade_fee),
+                    # An offer's trade fee stands in for the tariff's subscription,
+                    # a prosumer's included.
+                    monthly=replace(piece.monthly, trade=change.trade_fee, trade_prosumer=None),
                 )
             )
     return replace(group, periods=periods, contract_energy=False)
+
+
+def for_prosumer(group: TariffGroup) -> TariffGroup:
+    """Return a copy of group with a prosumer's monthly seller fee wherever the tariff has one.
+
+    Applied before with_price_changes, whose contract stretches then replace it
+    with the offer's trade fee.
+    """
+    return replace(
+        group,
+        periods=[
+            period
+            if period.monthly.trade_prosumer is None
+            else replace(
+                period,
+                monthly=replace(
+                    period.monthly, trade=period.monthly.trade_prosumer, trade_prosumer=None
+                ),
+            )
+            for period in group.periods
+        ],
+    )
 
 
 def with_contract_power(group: TariffGroup, contract_power_kw: float) -> TariffGroup:
@@ -379,6 +414,74 @@ def with_contract_power(group: TariffGroup, contract_power_kw: float) -> TariffG
             )
             for period in group.periods
         ],
+    )
+
+
+# ---------------------------------------------------------------------------
+# Opłata abonamentowa przechodzi od operatora do sprzedawcy (IV kwartał 2026)
+#
+# Rozporządzenie Ministra Energii z 3.09.2026 w sprawie sposobu kształtowania
+# i kalkulacji taryf oraz sposobu rozliczeń w obrocie energią elektryczną
+# (Dz.U. 2026 poz. 1182):
+#   - od 1.10.2026 Enea Operator nie nalicza abonamentu – wyciąg z taryfy
+#     1.10–31.12.2026, przypis „**” (pozostałe stawki bez zmian);
+#   - abonament przechodzi do taryfy sprzedawcy: decyzja Prezesa URE
+#     DRE.WRE.4211.40.2026.TG z 17.11.2026 (zmiana taryfy G Enea Sprzedaż sp. z o.o.,
+#     pkt 5.2): 5,30 zł/mies. netto, prosument 7,94 – za układ pomiarowy,
+#     niezależnie od okresu rozliczeniowego (pkt 3.3.13); ceny energii bez zmian.
+#     Stosowana od 2.12.2026 (komunikat Enei, enea.pl/100-na-prad), która nie pobiera
+#     abonamentu od klientów ofert z opłatą handlową.
+# Przez październik i listopad abonamentu nie pobierał nikt.
+# ---------------------------------------------------------------------------
+
+_OPERATOR_SUBSCRIPTION_ENDS = date(2026, 10, 1)
+_SELLER_SUBSCRIPTION_STARTS = date(2026, 12, 2)
+_SELLER_SUBSCRIPTION_2026 = 5.30
+_SELLER_SUBSCRIPTION_2026_PROSUMER = 7.94
+
+
+def _without_operator_subscription(monthly: MonthlyFees) -> MonthlyFees:
+    """The operator's monthly fees once it stopped charging the subscription."""
+    return replace(
+        monthly, subscription_1m=0.0, subscription_2m=0.0, subscription_6m=0.0, subscription_12m=0.0
+    )
+
+
+def _split_monthly(period: TariffPeriod, *changes: tuple[date, MonthlyFees]) -> list[TariffPeriod]:
+    """Split a table period where its monthly fees change; prices and schedule stay.
+
+    changes: (first day, fees from that day on), in date order, inside the period.
+    """
+    starts = [period.valid_from, *(day for day, _ in changes)]
+    ends = [*(day - timedelta(days=1) for day, _ in changes), period.valid_until]
+    fees = [period.monthly, *(monthly for _, monthly in changes)]
+    return [
+        replace(period, valid_from=start, valid_until=end, monthly=monthly)
+        for start, end, monthly in zip(starts, ends, fees, strict=True)
+    ]
+
+
+def _operator_drops_subscription(period: TariffPeriod) -> list[TariffPeriod]:
+    """Split a 2026 period of a group without a URE energy tariff (C11, contract-only G)."""
+    return _split_monthly(
+        period, (_OPERATOR_SUBSCRIPTION_ENDS, _without_operator_subscription(period.monthly))
+    )
+
+
+def _subscription_moves_to_seller(period: TariffPeriod) -> list[TariffPeriod]:
+    """Split a 2026 period of a group the URE tariff of Enea Sprzedaż prices (G11, G12, G12w)."""
+    without = _without_operator_subscription(period.monthly)
+    return _split_monthly(
+        period,
+        (_OPERATOR_SUBSCRIPTION_ENDS, without),
+        (
+            _SELLER_SUBSCRIPTION_STARTS,
+            replace(
+                without,
+                trade=_SELLER_SUBSCRIPTION_2026,
+                trade_prosumer=_SELLER_SUBSCRIPTION_2026_PROSUMER,
+            ),
+        ),
     )
 
 
@@ -590,28 +693,31 @@ TARIFF_G12 = TariffGroup(
             },
             schedule=_G12_SCHEDULE,
         ),
-        # Luty–Grudzień 2026: stawka jakościowa 0.0332 (zmiana od 1.02.2026)
-        TariffPeriod(
-            valid_from=date(2026, 2, 1),
-            valid_until=date(2026, 12, 31),
-            monthly=_G12_MONTHLY_2026,
-            zones={
-                Zone.DAY: ZonePricing(
-                    energy=0.5779,
-                    variable_network=0.2779,
-                    quality=0.0332,
-                    oze=0.0073,
-                    cogeneration=0.0030,
-                ),
-                Zone.NIGHT: ZonePricing(
-                    energy=0.3369,
-                    variable_network=0.0913,
-                    quality=0.0332,
-                    oze=0.0073,
-                    cogeneration=0.0030,
-                ),
-            },
-            schedule=_G12_SCHEDULE,
+        # Luty–Grudzień 2026: stawka jakościowa 0.0332 (zmiana od 1.02.2026);
+        # od 1.10 bez abonamentu operatora, od 2.12 abonament sprzedawcy
+        *_subscription_moves_to_seller(
+            TariffPeriod(
+                valid_from=date(2026, 2, 1),
+                valid_until=date(2026, 12, 31),
+                monthly=_G12_MONTHLY_2026,
+                zones={
+                    Zone.DAY: ZonePricing(
+                        energy=0.5779,
+                        variable_network=0.2779,
+                        quality=0.0332,
+                        oze=0.0073,
+                        cogeneration=0.0030,
+                    ),
+                    Zone.NIGHT: ZonePricing(
+                        energy=0.3369,
+                        variable_network=0.0913,
+                        quality=0.0332,
+                        oze=0.0073,
+                        cogeneration=0.0030,
+                    ),
+                },
+                schedule=_G12_SCHEDULE,
+            )
         ),
     ],
 )
@@ -783,21 +889,24 @@ TARIFF_G11 = TariffGroup(
             },
             schedule=_G11_SCHEDULE,
         ),
-        # Luty–Grudzień 2026: stawka jakościowa 0.0332
-        TariffPeriod(
-            valid_from=date(2026, 2, 1),
-            valid_until=date(2026, 12, 31),
-            monthly=_G11_MONTHLY_2026,
-            zones={
-                Zone.DAY: ZonePricing(
-                    energy=0.4980,
-                    variable_network=0.2456,
-                    quality=0.0332,
-                    oze=0.0073,
-                    cogeneration=0.0030,
-                ),
-            },
-            schedule=_G11_SCHEDULE,
+        # Luty–Grudzień 2026: stawka jakościowa 0.0332;
+        # od 1.10 bez abonamentu operatora, od 2.12 abonament sprzedawcy
+        *_subscription_moves_to_seller(
+            TariffPeriod(
+                valid_from=date(2026, 2, 1),
+                valid_until=date(2026, 12, 31),
+                monthly=_G11_MONTHLY_2026,
+                zones={
+                    Zone.DAY: ZonePricing(
+                        energy=0.4980,
+                        variable_network=0.2456,
+                        quality=0.0332,
+                        oze=0.0073,
+                        cogeneration=0.0030,
+                    ),
+                },
+                schedule=_G11_SCHEDULE,
+            )
         ),
     ],
 )
@@ -1054,28 +1163,31 @@ TARIFF_G12W = TariffGroup(
             },
             schedule=_G12W_SCHEDULE,
         ),
-        # Luty–Grudzień 2026: stawka jakościowa 0.0332
-        TariffPeriod(
-            valid_from=date(2026, 2, 1),
-            valid_until=date(2026, 12, 31),
-            monthly=_G12W_MONTHLY_2026,
-            zones={
-                Zone.PEAK: ZonePricing(
-                    energy=0.6518,
-                    variable_network=0.2702,
-                    quality=0.0332,
-                    oze=0.0073,
-                    cogeneration=0.0030,
-                ),
-                Zone.OFF_PEAK: ZonePricing(
-                    energy=0.3465,
-                    variable_network=0.0813,
-                    quality=0.0332,
-                    oze=0.0073,
-                    cogeneration=0.0030,
-                ),
-            },
-            schedule=_G12W_SCHEDULE,
+        # Luty–Grudzień 2026: stawka jakościowa 0.0332;
+        # od 1.10 bez abonamentu operatora, od 2.12 abonament sprzedawcy
+        *_subscription_moves_to_seller(
+            TariffPeriod(
+                valid_from=date(2026, 2, 1),
+                valid_until=date(2026, 12, 31),
+                monthly=_G12W_MONTHLY_2026,
+                zones={
+                    Zone.PEAK: ZonePricing(
+                        energy=0.6518,
+                        variable_network=0.2702,
+                        quality=0.0332,
+                        oze=0.0073,
+                        cogeneration=0.0030,
+                    ),
+                    Zone.OFF_PEAK: ZonePricing(
+                        energy=0.3465,
+                        variable_network=0.0813,
+                        quality=0.0332,
+                        oze=0.0073,
+                        cogeneration=0.0030,
+                    ),
+                },
+                schedule=_G12W_SCHEDULE,
+            )
         ),
     ],
 )
@@ -1195,7 +1307,7 @@ def _contract_zones(variable_network: dict[Zone, float], quality: float) -> dict
 def _contract_group_2026(
     name: str, variable_network: dict[Zone, float], schedule: list[ZoneScheduleEntry]
 ) -> TariffGroup:
-    """A contract_energy group for 2026, split where the quality rate changes."""
+    """A contract_energy group for 2026, split where the quality rate and the subscription change."""
     return TariffGroup(
         name=name,
         contract_energy=True,
@@ -1208,13 +1320,15 @@ def _contract_group_2026(
                 zones=_contract_zones(variable_network, 0.0331),
                 schedule=schedule,
             ),
-            # Luty–Grudzień 2026: stawka jakościowa 0.0332
-            TariffPeriod(
-                valid_from=date(2026, 2, 1),
-                valid_until=date(2026, 12, 31),
-                monthly=_SEZON_ACTIVE_MONTHLY_2026,
-                zones=_contract_zones(variable_network, 0.0332),
-                schedule=schedule,
+            # Luty–Grudzień 2026: stawka jakościowa 0.0332; od 1.10 bez abonamentu operatora
+            *_operator_drops_subscription(
+                TariffPeriod(
+                    valid_from=date(2026, 2, 1),
+                    valid_until=date(2026, 12, 31),
+                    monthly=_SEZON_ACTIVE_MONTHLY_2026,
+                    zones=_contract_zones(variable_network, 0.0332),
+                    schedule=schedule,
+                )
             ),
         ],
     )
@@ -1249,7 +1363,8 @@ TARIFF_G13ACTIVE = _contract_group_2026(
 #   Dystrybucja: pełna taryfa Enea Operator 2026 (załącznik do decyzji
 #                DRE.WRE.4211.52.11.2025.TG, skan): pkt 7.1 – stały 7,41 zł/kW/mies.,
 #                zmienny 0,2304 zł/kWh; pkt 7.3 – abonament jak G; jakościowa od
-#                1.02.2026 0,0332; OZE i kogeneracyjna jak G.
+#                1.02.2026 0,0332; OZE i kogeneracyjna jak G.  Od 1.10.2026 bez
+#                abonamentu (patrz wyżej); obsługa handlowa sprzedawcy zostaje.
 #   Opłata mocowa: Informacja Prezesa URE nr 58/2025 – 0,2194 zł/kWh w 2026;
 #                nr 57/2025 – godziny 7:00–22:00 w dni robocze (Pn–Pt bez dni
 #                ustawowo wolnych).  AK = 1 dla nN do 16 kW; powyżej 16 kW
@@ -1296,15 +1411,17 @@ TARIFF_C11 = TariffGroup(
     contract_power=True,
     uniform_energy=True,
     periods=[
-        TariffPeriod(
-            valid_from=date(2026, 2, 1),
-            valid_until=date(2026, 12, 31),
-            monthly=_C11_MONTHLY_2026,
-            zones={
-                Zone.CAPACITY_HOURS: _c11_zone(0.2194),
-                Zone.REMAINING: _c11_zone(0.0),
-            },
-            schedule=_C11_SCHEDULE,
+        *_operator_drops_subscription(
+            TariffPeriod(
+                valid_from=date(2026, 2, 1),
+                valid_until=date(2026, 12, 31),
+                monthly=_C11_MONTHLY_2026,
+                zones={
+                    Zone.CAPACITY_HOURS: _c11_zone(0.2194),
+                    Zone.REMAINING: _c11_zone(0.0),
+                },
+                schedule=_C11_SCHEDULE,
+            )
         ),
     ],
 )
