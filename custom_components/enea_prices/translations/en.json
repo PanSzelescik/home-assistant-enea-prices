@@ -14,16 +14,24 @@
         "data": {
           "phases": "Installation type",
           "annual_kwh": "Annual energy consumption",
-          "billing_months": "Billing period"
+          "billing_months": "Billing period",
+          "prosumer": "Prosumer (micro-installation, e.g. solar panels)"
+        },
+        "data_description": {
+          "prosumer": "On the Enea tariff a prosumer pays a higher seller's subscription fee (from 2 Dec 2026: 7.94 instead of 5.30 PLN/month net). Irrelevant with contract prices – the offer's trade fee replaces the subscription."
         }
       },
       "details_from_meter": {
         "title": "Installation details",
-        "description": "Details needed to calculate your monthly fixed fees. The fields were filled in from the meter of the Enea Licznik integration – check them against your invoice.\n\nThe meter shows:\n- phases: {phases}\n- billing period (months): {billing_months}\n- annual consumption (kWh): {annual_kwh}, year up to {annual_until}\n\nFields marked “—” are left open by the meter and keep their defaults.",
+        "description": "Details needed to calculate your monthly fixed fees. The fields were filled in from the meter of the Enea Licznik integration – check them against your invoice.\n\nThe meter shows:\n- phases: {phases}\n- billing period (months): {billing_months}\n- annual consumption (kWh): {annual_kwh}, year up to {annual_until}\n\nFields marked “—” are left open by the meter and keep their defaults.\n- prosumer: {prosumer}",
         "data": {
           "phases": "Installation type",
           "annual_kwh": "Annual energy consumption",
-          "billing_months": "Billing period"
+          "billing_months": "Billing period",
+          "prosumer": "Prosumer (micro-installation, e.g. solar panels)"
+        },
+        "data_description": {
+          "prosumer": "On the Enea tariff a prosumer pays a higher seller's subscription fee (from 2 Dec 2026: 7.94 instead of 5.30 PLN/month net). Irrelevant with contract prices – the offer's trade fee replaces the subscription."
         }
       },
       "details_power": {
@@ -43,7 +51,11 @@
         "data": {
           "phases": "Installation type",
           "annual_kwh": "Annual energy consumption",
-          "billing_months": "Billing period"
+          "billing_months": "Billing period",
+          "prosumer": "Prosumer (micro-installation, e.g. solar panels)"
+        },
+        "data_description": {
+          "prosumer": "On the Enea tariff a prosumer pays a higher seller's subscription fee (from 2 Dec 2026: 7.94 instead of 5.30 PLN/month net). Irrelevant with contract prices – the offer's trade fee replaces the subscription."
         }
       },
       "reconfigure_power": {
@@ -77,7 +89,7 @@
       },
       "tariff_from": {
         "title": "Back to the Enea tariff",
-        "description": "From this day energy is priced by the Enea tariff again, with the tariff's own trade fee (the G groups have none).",
+        "description": "From this day energy is priced by the Enea tariff again, with the tariff's own monthly seller fee (in the G groups: the subscription from 2 Dec 2026).",
         "data": {
           "valid_from": "Tariff applies from"
         }
@@ -104,11 +116,15 @@
       },
       "reconfigure_from_meter": {
         "title": "Change installation details",
-        "description": "Update the details used to calculate your monthly fixed fees. The fields show the current settings, and the next step lets you change the energy prices.\n\nThe meter of the Enea Licznik integration shows:\n- phases: {phases}\n- billing period (months): {billing_months}\n- annual consumption (kWh): {annual_kwh}, year up to {annual_until}",
+        "description": "Update the details used to calculate your monthly fixed fees. The fields show the current settings, and the next step lets you change the energy prices.\n\nThe meter of the Enea Licznik integration shows:\n- phases: {phases}\n- billing period (months): {billing_months}\n- annual consumption (kWh): {annual_kwh}, year up to {annual_until}\n- prosumer: {prosumer}",
         "data": {
           "phases": "Installation type",
           "annual_kwh": "Annual energy consumption",
-          "billing_months": "Billing period"
+          "billing_months": "Billing period",
+          "prosumer": "Prosumer (micro-installation, e.g. solar panels)"
+        },
+        "data_description": {
+          "prosumer": "On the Enea tariff a prosumer pays a higher seller's subscription fee (from 2 Dec 2026: 7.94 instead of 5.30 PLN/month net). Irrelevant with contract prices – the offer's trade fee replaces the subscription."
         }
       }
     },
@@ -191,10 +207,10 @@
       "cogeneration_fee":              { "name": "Cogeneration Fee" },
       "capacity_fee":                 { "name": "Capacity Fee (per kWh)" },
       "monthly_network_fixed":         { "name": "Fixed Network Fee" },
-      "monthly_subscription":          { "name": "Subscription Fee" },
+      "monthly_subscription":          { "name": "Subscription Fee (distribution)" },
       "monthly_capacity":              { "name": "Capacity Fee" },
       "monthly_transition":            { "name": "Transition Fee" },
-      "monthly_trade_fee":             { "name": "Trade Fee" },
+      "monthly_trade_fee":             { "name": "Seller's Trade / Subscription Fee" },
       "valid_from":                    { "name": "Tariff valid from" },
       "valid_until":                   { "name": "Tariff valid until (inclusive)" }
     }

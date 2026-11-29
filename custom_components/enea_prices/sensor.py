@@ -143,8 +143,9 @@ async def async_setup_entry(
     if any(change.get(CHANGE_ENERGY) is not None for change in entry.data.get(CONF_PRICE_CHANGES, [])) or any(
         p.monthly.trade for p in group.periods
     ):
-        # Opłata handlowa: z ofert rynkowych albo z taryfy sprzedawcy, która ją zna (grupy C);
-        # taryfa URE dla grup G jej nie zna.
+        # Miesięczna opłata sprzedawcy: opłata handlowa oferty albo taryfy (grupy C),
+        # a od 2.12.2026 abonament z taryfy URE (grupy G).  Tylko gdy gdzieś jest różna
+        # od zera – tabela bez opłaty sprzedawcy dałaby sensor samych zer.
         static_sensors.append(
             EneaPricesMonthlyFeeSensor(group=group, key="monthly_trade_fee", translation_key="monthly_trade_fee",
                                        value_fn=lambda m: m.trade)

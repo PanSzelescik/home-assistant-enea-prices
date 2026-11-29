@@ -23,7 +23,7 @@ custom_components/enea_prices/
   const.py          # DOMAIN, PLATFORMS, klucze konfiguracji
   tariffs.py        # model danych: TariffGroup > TariffPeriod > ZonePricing + MonthlyFees
   sensor.py         # ~25 sensory (G12): 6 dynamicznych + 10 per-strefa + 3 diagnostyczne + 4 miesięczne + 2 datowe
-                    # (+ „Opłata handlowa”, gdy wpisano ceny z umowy)
+                    # (+ „Opłata handlowa / abonament sprzedawcy”, gdy tabela lub umowa ją ma)
   translations/
     pl.json
     en.json
@@ -57,8 +57,12 @@ i `months: frozenset[int] | None` (1–12; None=każdy miesiąc). Oba filtry dzi
 `get_zone_change_hours` zbiera początki **i końce** wpisów harmonogramu — w C11 strefa opłaty mocowej
 kończy się o 22, a żaden wpis się tam nie zaczyna.
 
-`MonthlyFees.trade` — opłata handlowa sprzedawcy; dla grup G w tabeli 0.0 (taryfa URE jej nie zna,
-ustawia ją dopiero `with_price_changes`), dla C11 w tabeli 35,00 z taryfy Enea S.A.
+`MonthlyFees.trade` — miesięczna opłata sprzedawcy: opłata handlowa oferty (`with_price_changes`),
+obsługa handlowa C11 (35,00 z taryfy Enea S.A.), a w grupach G11/G12/G12w od 2.12.2026 abonament z taryfy
+URE (5,30; prosument 7,94 w `trade_prosumer`, `for_prosumer` przepisuje go do `trade`, gdy wpis ma
+`prosumer`). Jedno pole, bo Enea pobiera jedno albo drugie — klient oferty z opłatą handlową abonamentu
+nie płaci (komunikat Enei) — a `enea` liczy je w części „sprzedaż energii”, jak faktura.
+`MonthlyFees.subscription_*` to abonament **operatora**: od 1.10.2026 0 (patrz „Opłaty miesięczne”).
 `MonthlyFees.network_fixed_per_kw` — składnik stały grup C w zł/kW/mies.; `with_contract_power`
 (wołane w `build_tariff`) wpisuje iloczyn z mocą umowną do obu pól `network_fixed_*`, więc
 `get_network_fixed(phases)` działa w `enea` bez zmian.
@@ -210,13 +214,25 @@ rok zgłoszenie znika samo.
 
 ## Opłaty miesięczne
 
-Personalizowane przez config_flow (fazy instalacji, roczne zużycie, okres rozliczeniowy).
-Wpływają na sensory: `monthly_network_fixed`, `monthly_subscription`, `monthly_capacity`, `monthly_transition`.
+Personalizowane przez config_flow (fazy instalacji, roczne zużycie, okres rozliczeniowy, prosument).
+Wpływają na sensory: `monthly_network_fixed`, `monthly_subscription`, `monthly_capacity`, `monthly_transition`,
+`monthly_trade_fee`.
+
+**Abonament przeszedł od operatora do sprzedawcy** (rozporządzenie ME z 3.09.2026, Dz.U. 2026 poz. 1182):
+Enea Operator nie pobiera go od 1.10.2026 (wyciąg z taryfy 1.10–31.12.2026, przypis „**”), Enea Sprzedaż
+od 2.12.2026 (decyzja URE DRE.WRE.4211.40.2026.TG z 17.11.2026, pkt 5.2: 5,30 / prosument 7,94 zł/mies.
+netto, niezależnie od okresu rozliczeniowego). W październiku i listopadzie nie pobierał go nikt
+(potwierdzone fakturą). Okresy 2026 dzielą na tych datach `_operator_drops_subscription` (C11, G12sezON,
+G13active) i `_subscription_moves_to_seller` (G11, G12, G12w) — strefy i ceny bez zmian, więc sensory
+„Taryfa obowiązuje od/do” pokazują 1.10 i 2.12. Pole „prosument” (`CONF_PROSUMER`, brak klucza = nie)
+formularz pokazuje tylko grupom z `TariffGroup.prices_prosumers_apart`. Na 2027: abonament sprzedawcy
+przyjdzie z nową taryfą Enea Sprzedaż.
 
 ### Podpowiedzi z licznika (`meter.py`)
 
 Integracja `enea` wylicza z danych licznika te same trzy ustawienia (`coordinator.detected_installation`:
-`phases`, `billing_months`, `annual_kwh` + `annual_kwh_until` — szczegóły w `AGENTS.md` repo `enea`).
+`phases`, `billing_months`, `annual_kwh` + `annual_kwh_until` — szczegóły w `AGENTS.md` repo `enea`),
+a `coordinator.prosumer` (typ PPE z portalu) podpowiada pole „prosument”.
 `meter_hints` czyta je przez duck typing z `entry.runtime_data.coordinator` wpisów `enea` (bez importu,
 jak `enea` czyta tę integrację); grupę dopasowuje jak `enea` — `casefold` nazwy z portalu do klucza `TARIFFS`.
 Starsza wersja `enea` bez `detected_installation` daje samą grupę.
@@ -292,6 +308,8 @@ tego katalogu.
 - **Stawka jakościowa od 1.02.2026**: 0.0332 zł/kWh (poprzednio 0.0331)
 - **Sprzedaż energii**: Taryfa Enea S.A. dla grup G, od 01.01.2026
 - **Opłata przejściowa**: zniesiona od 1.01.2026
+- **Abonament**: operator do 30.09.2026 (3,84 / 1,92 / 0,64 / 0,32), sprzedawca od 2.12.2026 (5,30 / 7,94
+  prosument) — patrz „Opłaty miesięczne”
 
 **2025, G11/G12/G12w**
 

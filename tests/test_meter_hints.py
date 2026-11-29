@@ -32,11 +32,16 @@ class _Entries:
         return next(entry for entry in self._entries if entry.entry_id == entry_id)
 
 
-def _meter(tariff: str, **detected: Any) -> FakeConfigEntry:
-    """An enea entry whose coordinator reports a tariff and the detected facts."""
+def _meter(tariff: str, prosumer: bool | None = None, **detected: Any) -> FakeConfigEntry:
+    """An enea entry whose coordinator reports a tariff and the detected facts.
+
+    prosumer None leaves the coordinator without it, as enea versions before it.
+    """
     coordinator = SimpleNamespace(
         tariff_name=tariff, detected_installation=SimpleNamespace(**detected)
     )
+    if prosumer is not None:
+        coordinator.prosumer = prosumer
     return FakeConfigEntry(
         domain="enea", runtime_data=SimpleNamespace(coordinator=coordinator), entry_id=tariff
     )
@@ -109,12 +114,15 @@ async def test_the_details_are_prefilled_from_the_meter() -> None:
     result = await flow.async_step_details()
 
     assert result["step_id"] == "details_from_meter"
-    assert _defaults(result) == {"phases": "1", "annual_kwh": "2000", "billing_months": "2"}
+    assert _defaults(result) == {
+        "phases": "1", "annual_kwh": "2000", "billing_months": "2", "prosumer": False,
+    }
     assert result["description_placeholders"] == {
         "phases": "1",
         "billing_months": "2",
         "annual_kwh": "1530",
         "annual_until": "2026-08-05",
+        "prosumer": "—",
     }
 
 
@@ -124,8 +132,32 @@ async def test_what_the_meter_leaves_open_keeps_its_default() -> None:
 
     result = await flow.async_step_details()
 
-    assert _defaults(result) == {"phases": "3", "annual_kwh": "2000", "billing_months": "1"}
+    assert _defaults(result) == {
+        "phases": "3", "annual_kwh": "2000", "billing_months": "1", "prosumer": False,
+    }
     assert result["description_placeholders"]["phases"] == "—"
+
+
+async def test_a_prosumers_meter_ticks_the_prosumer_field() -> None:
+    """The portal's PPE type settles it: a prosumer pays the higher seller's subscription."""
+    flow = _flow(_meter("G12", prosumer=True, **ONE_PHASE))
+    flow._tariff_name = "G12"
+
+    result = await flow.async_step_details()
+
+    assert _defaults(result)["prosumer"] is True
+    assert result["description_placeholders"]["prosumer"] == "tak"
+
+
+@pytest.mark.parametrize("tariff", ["G12sezON", "G13active"])
+async def test_a_group_charging_everyone_alike_does_not_ask(tariff: str) -> None:
+    """Only an offer prices these groups, and its trade fee is the same for a prosumer."""
+    flow = _flow(_meter(tariff, prosumer=True, **ONE_PHASE))
+    flow._tariff_name = tariff
+
+    result = await flow.async_step_details()
+
+    assert "prosumer" not in _defaults(result)
 
 
 async def test_without_a_meter_the_form_is_the_plain_one() -> None:
@@ -160,5 +192,22 @@ async def test_reconfigure_keeps_the_settings_and_lists_the_meter() -> None:
 
     assert result["step_id"] == "reconfigure_from_meter"
     # A measured consumption shows as the option of its bracket.
-    assert _defaults(result) == {"phases": "3", "annual_kwh": "5000", "billing_months": "1"}
+    assert _defaults(result) == {
+        "phases": "3", "annual_kwh": "5000", "billing_months": "1", "prosumer": False,
+    }
     assert result["description_placeholders"]["phases"] == "1"
+
+
+async def test_reconfigure_keeps_the_prosumer_setting_over_the_meter() -> None:
+    entry = FakeConfigEntry(
+        domain=DOMAIN,
+        data={"tariff": "G12", "phases": 3, "annual_kwh": 3170, "billing_months": 1, "prosumer": True},
+        entry_id="prices",
+    )
+    flow = _flow(_meter("G12", prosumer=False, **ONE_PHASE), entry, source="reconfigure")
+    flow.context["entry_id"] = "prices"
+
+    result = await flow.async_step_reconfigure()
+
+    assert _defaults(result)["prosumer"] is True
+    assert result["description_placeholders"]["prosumer"] == "nie"

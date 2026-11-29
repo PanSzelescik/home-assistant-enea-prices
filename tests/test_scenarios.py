@@ -76,7 +76,9 @@ async def test_tariff_prices_through_the_config_flow(hass):
     entry = await _add_through_the_flow(hass, "tariff_prices")
 
     assert entry.state is ConfigEntryState.LOADED
-    assert entry.data == {"tariff": "G12", "phases": 3, "annual_kwh": 2000, "billing_months": 2}
+    assert entry.data == {
+        "tariff": "G12", "phases": 3, "annual_kwh": 2000, "billing_months": 2, "prosumer": False,
+    }
     assert state(hass, "G12", "day_price_energy") == str(round(_g12(TODAY).zones["day"].energy, 4))
     assert state(hass, "G12", "monthly_network_fixed") == str(_g12(TODAY).monthly.get_network_fixed(3))
 
