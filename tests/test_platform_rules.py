@@ -1,4 +1,4 @@
-"""What Home Assistant and HACS expect of the platform, the manifest and hacs.json."""
+"""What Home Assistant and its Marketplace expect of the platform, the manifest and hacs.json."""
 from __future__ import annotations
 
 import json
@@ -159,8 +159,8 @@ def test_hacs_minimum_is_the_version_the_tests_run_against():
     """hacs.json must not promise a Home Assistant older than the one that is tested.
 
     It said 2025.3.0 while the code imports names that version does not have
-    (StatisticMeanType), so HACS offered the integration to installations it
-    could not even be imported on.
+    (StatisticMeanType), so HACS (now the Marketplace) offered the integration
+    to installations it could not even be imported on.
     """
     declared = json.loads((ROOT / "hacs.json").read_text(encoding="utf-8"))["homeassistant"]
     pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")

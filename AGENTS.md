@@ -144,7 +144,7 @@ synchronicznie z `get_zone_at_hour`. Pierwsze wywołanie importuje moduł kraju
 (`holidays` ładuje kraje leniwie przez `importlib`), czyli blokuje pętlę zdarzeń, więc
 `async_setup_entry` woła je dla bieżącego roku w executorze — sensory trafiają już w cache.
 Kolejny rok (1 stycznia) liczy się w pętli, ale bez importu. `country_holidays` importujemy
-na poziomie modułu (wymóg recenzji HACS).
+na poziomie modułu (wymóg recenzji katalogu `hacs/default`, z którego korzysta Marketplace).
 Dzień świąteczny Pon–Pt jest traktowany jak sobota przy wyborze strefy (`weekday = 5`).
 Dla taryf bez harmonogramu tygodniowego (G11, G12) sprawdzenie świąt jest pomijane —
 parametr `day` nie wpływa na wynik.
@@ -349,7 +349,7 @@ brutto per grupa/strefa; przeliczenie na `energy` w tabeli to `brutto/1.23 - 0.0
 1. Podbij `version` w `custom_components/enea_prices/manifest.json` oraz `version` w `pyproject.toml`
 2. Zacommituj (`git commit -m "Release vX.Y.Z"`) i wypchnij
 3. `gh release create vX.Y.Z --title "vX.Y.Z" --generate-notes`
-4. Workflow `release.yaml` dołącza do wydania `enea_prices.zip` (zawartość `custom_components/enea_prices/`). HACS instaluje z niego integrację (`zip_release` w `hacs.json`) i liczy jego pobrania. Workflow kończy się błędem, gdy `version` w `manifest.json` nie odpowiada tagowi — wtedy popraw wersję i uruchom go ręcznie (`gh workflow run release.yaml -f tag=vX.Y.Z`).
+4. Workflow `release.yaml` dołącza do wydania `enea_prices.zip` (zawartość `custom_components/enea_prices/`). Marketplace (przed HA 2026.11 HACS) instaluje z niego integrację (`zip_release` w `hacs.json`) i liczy jego pobrania. Workflow kończy się błędem, gdy `version` w `manifest.json` nie odpowiada tagowi — wtedy popraw wersję i uruchom go ręcznie (`gh workflow run release.yaml -f tag=vX.Y.Z`).
 
 ## Testy
 
