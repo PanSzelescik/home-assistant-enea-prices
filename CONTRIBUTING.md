@@ -54,8 +54,8 @@ więc pull requestów w obu repo; opisz w nich, w jakiej kolejności je scalić.
 ## Ceny i taryfy
 
 - Każda cena ma źródło: decyzję Prezesa URE (znak i data) lub taryfę Enea S.A. / Enea Operator
-  (punkt taryfy). Dopisz je w sekcji „Źródła danych” w [`README.md`](README.md) i w
-  [`AGENTS.md`](AGENTS.md), a PDF decyzji taryfy sprzedaży — do
+  (punkt taryfy). Dopisz je w sekcji „Źródła danych” w [`AGENTS.md`](AGENTS.md), a PDF
+  decyzji taryfy sprzedaży — do
   [`docs/decyzje-ure/`](docs/decyzje-ure/) z wierszem w tamtejszym indeksie.
 - Nowy rok lub zmiana stawek to nowy `TariffPeriod` w `periods` grupy w `tariffs.py`
   (bez nakładania się okresów). Nowa grupa to nowy `TariffGroup` w `TARIFFS`.

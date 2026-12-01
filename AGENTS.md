@@ -12,6 +12,8 @@ Powiązany projekt: `C:\Git\home-assistant-enea` (integracja licznika Enea — o
 
 - **„Teraz” i „dziś” wyłącznie z zegara HA:** `dt_util.now()` / `dt_util.now().date()`, nigdy `date.today()`, `datetime.now()`, `datetime.today()` ani `datetime.utcnow()`. HA trzyma swoją strefę w `dt_util` i nie ustawia strefy procesu — instalacja Container/Core bez `TZ` działa w UTC, więc przez pierwsze godziny po polskiej północy zegar procesu wskazuje wczoraj. Ta sama zasada obowiązuje w integracji `enea` (`C:\Git\home-assistant-enea`), żeby obie integracje widziały ten sam dzień; pilnuje jej `tests/test_clock.py` (AST) w obu repo. Do pomiaru odstępów czasu wolno `time.monotonic()`.
 
+- **README jest dla użytkownika**: po polsku, zwięźle — co integracja daje i co ma zrobić użytkownik. Szczegóły działania i źródła cen trafiają do `AGENTS.md`, a instrukcje dla współtwórców do `CONTRIBUTING.md`. Sekcja instalacji jest między znacznikami `<!-- ha-marketplace:exclude-start/end -->` — Marketplace ma własny przycisk instalacji.
+
 ## Architektura
 
 ```
@@ -329,6 +331,11 @@ tego katalogu.
 - **Opłata mocowa 0.00 zł/mies.** przez cały okres — art. 28 ustawy z 23.05.2024 o bonie
   energetycznym
 - **Opłata przejściowa**: 0.02 / 0.10 / 0.33, jak w 2025
+
+**Cena maksymalna 2024–2025**: ustawa z 27.10.2022 o środkach nadzwyczajnych mających na celu
+ograniczenie wysokości cen energii elektrycznej, od 1.07.2024 w brzmieniu ustawy z 23.05.2024
+o bonie energetycznym (500 zł/MWh bez względu na zużycie); sposób stosowania w taryfach strefowych —
+„Dodatkowa informacja ENEA S.A. o cenach BRUTTO” z 1.10.2025.
 
 **Weryfikacja cen**: dokumenty „Dodatkowa informacja ENEA S.A. o cenach BRUTTO" podają ceny
 brutto per grupa/strefa; przeliczenie na `energy` w tabeli to `brutto/1.23 - 0.005`.
