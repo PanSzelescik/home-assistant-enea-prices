@@ -178,3 +178,9 @@ razem z tekstami decyzji Prezesa URE.
 
 Jak uruchomić testy, dodać nowe ceny i przygotować pull request — zob.
 [CONTRIBUTING.md](CONTRIBUTING.md).
+
+Napisane przy pomocy [Claude Code](https://claude.com/product/claude-code).
+
+## Prawa autorskie
+
+Logo Enea pochodzi z oficjalnej teczki prasowej Enea S.A.: [media.enea.pl/teczka-prasowa/logotypy](https://media.enea.pl/teczka-prasowa/logotypy). Wszelkie prawa do logotypu należą do Enea S.A.
