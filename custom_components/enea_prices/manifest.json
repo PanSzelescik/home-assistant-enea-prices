@@ -1,6 +1,7 @@
 {
   "domain": "enea_prices",
   "name": "Enea Ceny",
+  "categories": ["energy.energy_prices"],
   "codeowners": ["@PanSzelescik"],
   "config_flow": true,
   "dependencies": ["recorder"],
