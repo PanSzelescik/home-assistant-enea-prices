@@ -179,6 +179,8 @@ razem z tekstami decyzji Prezesa URE.
 Jak uruchomić testy, dodać nowe ceny i przygotować pull request — zob.
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## Podziękowania
+
 Napisane przy pomocy [Claude Code](https://claude.com/product/claude-code).
 
 ## Prawa autorskie
