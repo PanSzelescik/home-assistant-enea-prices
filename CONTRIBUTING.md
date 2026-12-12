@@ -15,7 +15,8 @@ you add, write commit messages in English and add a test that fails without your
 - **Większą zmianę** (nowa grupa taryfowa, zmiana sposobu liczenia statystyk) najpierw opisz
   w zgłoszeniu — łatwiej ustalić podejście, zanim powstanie kod.
 
-Model danych, strefy, święta i źródła cen są opisane w [`AGENTS.md`](AGENTS.md).
+Model danych, strefy, święta i źródła cen są opisane w [`.claude/skills/okres-taryfowy/SKILL.md`](.claude/skills/okres-taryfowy/SKILL.md),
+ogólne zasady w [`AGENTS.md`](AGENTS.md), a pozostałe obszary w [`.claude/skills/`](.claude/skills/).
 
 ## Środowisko
 
@@ -54,7 +55,7 @@ więc pull requestów w obu repo; opisz w nich, w jakiej kolejności je scalić.
 ## Ceny i taryfy
 
 - Każda cena ma źródło: decyzję Prezesa URE (znak i data) lub taryfę Enea S.A. / Enea Operator
-  (punkt taryfy). Dopisz je w sekcji „Źródła danych” w [`AGENTS.md`](AGENTS.md), a PDF
+  (punkt taryfy). Dopisz je w sekcji „Źródła danych” w [`okres-taryfowy`](.claude/skills/okres-taryfowy/SKILL.md), a PDF
   decyzji taryfy sprzedaży — do
   [`docs/decyzje-ure/`](docs/decyzje-ure/) z wierszem w tamtejszym indeksie.
 - Nowy rok lub zmiana stawek to nowy `TariffPeriod` w `periods` grupy w `tariffs.py`
