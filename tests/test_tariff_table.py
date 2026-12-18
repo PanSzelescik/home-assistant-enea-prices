@@ -195,6 +195,8 @@ _CONTRACT_GROUP_DISTRIBUTION = [
 @pytest.mark.parametrize(("name", "network"), _CONTRACT_GROUP_DISTRIBUTION)
 def test_contract_group_distribution_2026(name: str, network: dict) -> None:
     for period in TARIFFS[name].periods:
+        if period.valid_from.year != 2026:
+            continue
         assert {zone: pricing.variable_network for zone, pricing in period.zones.items()} == network
         assert (period.monthly.network_fixed_1phase, period.monthly.network_fixed_3phase) == (9.59, 14.56)
 

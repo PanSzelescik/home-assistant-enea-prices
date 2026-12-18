@@ -105,9 +105,12 @@ def test_the_fixed_network_fee_is_charged_per_kw() -> None:
     """Both network_fixed fields, so get_network_fixed answers alike for any phases."""
     group = build_tariff("C11", None, 12.5)
 
+    per_kw = {2026: 7.41, 2027: 7.58}
     for period in group.periods:
         assert period.monthly.get_network_fixed(1) == period.monthly.get_network_fixed(3)
-        assert period.monthly.get_network_fixed(3) == pytest.approx(7.41 * 12.5)
+        assert period.monthly.get_network_fixed(3) == pytest.approx(
+            per_kw[period.valid_from.year] * 12.5
+        )
 
 
 def test_contract_prices_replace_energy_in_both_zones_and_keep_the_power() -> None:
@@ -237,8 +240,9 @@ async def test_the_tariff_entry_stores_power_not_phases() -> None:
     assert result["data"] == {CONF_TARIFF: "C11", **DETAILS}
 
 
-async def test_a_contract_asks_for_one_price() -> None:
+async def test_a_contract_asks_for_one_price(at_noon) -> None:
     """Pre-filled with the tariff as the invoice prints it, trade fee included."""
+    at_noon(WEDNESDAY)
     result = await _flow(DETAILS).async_step_contract()
 
     assert _fields(result) == ["energy_all_day", "trade_fee", "valid_from"]

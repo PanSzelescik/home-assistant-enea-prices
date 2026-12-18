@@ -56,9 +56,9 @@ okresu znika samo.
 | G11 | 1 (całodobowa) | |
 | G12 | 2 (dzień/noc) | |
 | G12w | 2 (szczyt/poza szczytem) | Tygodniowy harmonogram; dni ustawowo wolne (pakiet `holidays`) |
-| G12sezON | 2 (zalecany pobór/pozostałe) | Od 2026; harmonogram sezonowy; cena energii tylko z umowy |
-| G13active | 3 (zalecany pobór/pozostałe/zalecane ograniczenie) | Od 2026; harmonogram co miesiąc; cena energii tylko z umowy |
-| C11 | 2 (godziny opłaty mocowej/pozostałe) | Od 1.02.2026; taryfa Enea S.A. (nie URE) albo umowa; moc umowna zamiast faz i zużycia |
+| G12sezON | 2 (zalecany pobór/pozostałe) | Od 2026; harmonogram sezonowy, od 2027 weekendy i święta w zalecanym poborze; cena energii tylko z umowy |
+| G13active | 3 (zalecany pobór/pozostałe/zalecane ograniczenie) | Od 2026; harmonogram co miesiąc, od 2027 co kwartał + weekendy i święta w zalecanym poborze; cena energii tylko z umowy |
+| C11 | 2 (godziny opłaty mocowej/pozostałe) | Od 1.02.2026; taryfa Enea dla firm (nie URE) albo umowa; moc umowna zamiast faz i zużycia; mocowa od 2027 kwartalnie |
 
 Tabela zaczyna się 1.07.2024 (wcześniejszych mrożeń cen nie da się zamodelować). G11pewna i G12as celowo
 nieobsługiwane — stawka sieciowa zależy od zużycia w okresie.

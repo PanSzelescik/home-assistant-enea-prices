@@ -124,8 +124,17 @@ async def test_the_three_zones_of_g13active_are_asked_for() -> None:
     ]
 
 
-async def test_a_tariff_group_is_prefilled_with_invoice_prices() -> None:
-    """The tariff's 2026 G12 prices, excise included, as the invoice prints them."""
+async def test_a_tariff_group_is_prefilled_with_invoice_prices(monkeypatch) -> None:
+    """The tariff's 2026 G12 prices, excise included, as the invoice prints them.
+
+    In June, before the seller's subscription (2.12.2026) – its monthly fee
+    would pre-fill the trade fee.
+    """
+    monkeypatch.setattr(
+        dt_util,
+        "now",
+        lambda time_zone=None: datetime.datetime(2026, 6, 15, 12, tzinfo=dt_util.get_default_time_zone()),
+    )
     defaults = _defaults(await _flow("G12").async_step_contract())
 
     assert (defaults["energy_day"], defaults["energy_night"]) == (0.5829, 0.3419)
