@@ -104,7 +104,7 @@ class MonthlyFees:
     transition_gt1200: float = 0.0
 
     # Miesięczna opłata sprzedawcy: opłata handlowa oferty (ustawia ją with_price_changes),
-    # obsługa handlowa taryfy Enea dla grup C (35 zł/mies.), a od 2.12.2026 abonament
+    # obsługa handlowa taryfy Enea dla grup C (35 zł/mies., od 1.12.2026 40), a od 2.12.2026 abonament
     # z taryfy URE dla grup G.  Jedno pole, bo Enea pobiera jedno albo drugie: klient
     # oferty z opłatą handlową abonamentu nie płaci.  Na fakturze oba są w części
     # „sprzedaż energii”, tak jak liczy je integracja enea.
@@ -486,6 +486,65 @@ def _subscription_moves_to_seller(period: TariffPeriod) -> list[TariffPeriod]:
 
 
 # ---------------------------------------------------------------------------
+# 2027 – wspólne dla wszystkich grup
+#
+# Dystrybucja: taryfa Enea Operator na 2027 r. – decyzja Prezesa URE
+#   DRE.WRE.4211.34.2026.TG z 17.12.2026 (Biuletyn Branżowy URE nr 223/2026;
+#   pełna taryfa, skan):
+#     pkt 7.1–7.5  stawki sieciowe (przy grupach niżej);
+#     pkt 7.6      stawka jakościowa 0,0358 zł/kWh dla G na nN i C do 16 kW
+#                  (35,24 zł/MWh z taryfy PSE na 2027 × współczynnik 1,01625);
+#     pkt 7.7–7.8  OZE 6,40 zł/MWh, kogeneracyjna 3,41 zł/MWh;
+#     pkt 7.9      mocowa: ryczałty G bez zmian, C od kWh kwartalnie.
+#   Abonamentu operator nie pobiera (rozporządzenie taryfowe, patrz wyżej).
+# Sprzedaż G11/G12/G12w: postępowanie w sprawie taryfy Enea Sprzedaż na 2027 r.
+#   jest w toku, a do jego zakończenia stosuje się dotychczasową taryfę (komunikat
+#   Prezesa URE z 17.12.2026) – ceny energii z 2026 r. i abonament 5,30 / 7,94.
+#   Po zatwierdzeniu nowej taryfy okresy 2027 trzeba podzielić w dniu jej wejścia.
+# ---------------------------------------------------------------------------
+
+_QUALITY_2027 = 0.0358
+_OZE_2027 = 0.0064
+_COGENERATION_2027 = 0.00341
+
+
+def _zone_2027(energy: float, variable_network: float, capacity: float = 0.0) -> ZonePricing:
+    """Price of one zone in 2027: the levies are the same in every group."""
+    return ZonePricing(
+        energy=energy,
+        variable_network=variable_network,
+        quality=_QUALITY_2027,
+        oze=_OZE_2027,
+        cogeneration=_COGENERATION_2027,
+        capacity=capacity,
+    )
+
+
+def _household_monthly_2027(
+    network_fixed_1phase: float, network_fixed_3phase: float, *, seller_subscription: bool
+) -> MonthlyFees:
+    """Monthly fees of a G group in 2027: no operator subscription, the capacity flat rates of 2026.
+
+    seller_subscription: the group is priced by the Enea Sprzedaż tariff, which
+    charges its subscription; contract groups get the offer's trade fee instead.
+    """
+    return MonthlyFees(
+        network_fixed_1phase=network_fixed_1phase,
+        network_fixed_3phase=network_fixed_3phase,
+        subscription_1m=0.0,
+        subscription_2m=0.0,
+        subscription_6m=0.0,
+        subscription_12m=0.0,
+        capacity_lt500=4.29,
+        capacity_500_1200=10.31,
+        capacity_1200_2800=17.18,
+        capacity_gt2800=24.05,
+        trade=_SELLER_SUBSCRIPTION_2026 if seller_subscription else 0.0,
+        trade_prosumer=_SELLER_SUBSCRIPTION_2026_PROSUMER if seller_subscription else None,
+    )
+
+
+# ---------------------------------------------------------------------------
 # G12 – taryfa dwustrefowa
 #
 # Godziny stref:
@@ -493,6 +552,10 @@ def _subscription_moves_to_seller(period: TariffPeriod) -> list[TariffPeriod]:
 #   Dzień: 06:00–13:00 i 15:00–22:00
 #
 # Źródła:
+#   2027:
+#     Dystrybucja: taryfa Enea Operator na 2027 (patrz „2027” wyżej), pkt 7.2:
+#                  stały 11,16 / 16,03, zmienny 0,2723 / 0,0895
+#     Sprzedaż:    dotychczasowa taryfa Enea Sprzedaż (nowa w toku)
 #   2026:
 #     Dystrybucja: Decyzja Prezesa URE z dnia 17.12.2025, ENEA Operator
 #     Sprzedaż:    Taryfa Enea S.A. dla grup taryfowych G
@@ -719,6 +782,17 @@ TARIFF_G12 = TariffGroup(
                 schedule=_G12_SCHEDULE,
             )
         ),
+        # 2027: nowa taryfa dystrybucyjna; energia i abonament z dotychczasowej taryfy sprzedaży
+        TariffPeriod(
+            valid_from=date(2027, 1, 1),
+            valid_until=date(2027, 12, 31),
+            monthly=_household_monthly_2027(11.16, 16.03, seller_subscription=True),
+            zones={
+                Zone.DAY: _zone_2027(energy=0.5779, variable_network=0.2723),
+                Zone.NIGHT: _zone_2027(energy=0.3369, variable_network=0.0895),
+            },
+            schedule=_G12_SCHEDULE,
+        ),
     ],
 )
 
@@ -728,6 +802,10 @@ TARIFF_G12 = TariffGroup(
 # Jedna strefa całodobowa.
 #
 # Źródła:
+#   2027:
+#     Dystrybucja: taryfa Enea Operator na 2027 (patrz „2027” wyżej), pkt 7.2:
+#                  stały 9,06 / 11,96, zmienny 0,2406
+#     Sprzedaż:    dotychczasowa taryfa Enea Sprzedaż (nowa w toku)
 #   2026:
 #     Dystrybucja: Decyzja Prezesa URE z dnia 17.12.2025, ENEA Operator
 #     Sprzedaż:    Taryfa Enea S.A. dla grup taryfowych G
@@ -908,6 +986,16 @@ TARIFF_G11 = TariffGroup(
                 schedule=_G11_SCHEDULE,
             )
         ),
+        # 2027: nowa taryfa dystrybucyjna; energia i abonament z dotychczasowej taryfy sprzedaży
+        TariffPeriod(
+            valid_from=date(2027, 1, 1),
+            valid_until=date(2027, 12, 31),
+            monthly=_household_monthly_2027(9.06, 11.96, seller_subscription=True),
+            zones={
+                Zone.DAY: _zone_2027(energy=0.4980, variable_network=0.2406),
+            },
+            schedule=_G11_SCHEDULE,
+        ),
     ],
 )
 
@@ -921,6 +1009,10 @@ TARIFF_G11 = TariffGroup(
 #                         i inne dni ustawowo wolne od pracy
 #
 # Źródła:
+#   2027:
+#     Dystrybucja: taryfa Enea Operator na 2027 (patrz „2027” wyżej), pkt 7.2:
+#                  stały 18,28 / 27,48, zmienny 0,2647 / 0,0797
+#     Sprzedaż:    dotychczasowa taryfa Enea Sprzedaż (nowa w toku)
 #   2026:
 #     Dystrybucja: Decyzja Prezesa URE z dnia 17.12.2025, ENEA Operator
 #     Sprzedaż:    Taryfa Enea S.A. dla grup taryfowych G
@@ -1189,6 +1281,17 @@ TARIFF_G12W = TariffGroup(
                 schedule=_G12W_SCHEDULE,
             )
         ),
+        # 2027: nowa taryfa dystrybucyjna; energia i abonament z dotychczasowej taryfy sprzedaży
+        TariffPeriod(
+            valid_from=date(2027, 1, 1),
+            valid_until=date(2027, 12, 31),
+            monthly=_household_monthly_2027(18.28, 27.48, seller_subscription=True),
+            zones={
+                Zone.PEAK: _zone_2027(energy=0.6518, variable_network=0.2647),
+                Zone.OFF_PEAK: _zone_2027(energy=0.3465, variable_network=0.0797),
+            },
+            schedule=_G12W_SCHEDULE,
+        ),
     ],
 )
 
@@ -1206,18 +1309,28 @@ TARIFF_G12W = TariffGroup(
 # Strefy wyznacza Operator, więc obowiązują każdego klienta danej grupy na jego
 # sieci, niezależnie od oferty i sprzedawcy.  Stawki stałe, abonament, jakościowa,
 # OZE, kogeneracyjna i mocowa – jak dla G12 w 2026 (wyciąg pkt 7.3, 7.7–7.10).
+#
+# 2027 (taryfa Enea Operator, decyzja DRE.WRE.4211.34.2026.TG): stałe jak G12
+# (11,16 / 16,03), zmienne w pkt 7.4–7.5.  Strefy w pkt 2.2.1.1 i 2.2.1.10 – w obu
+# grupach soboty, niedziele i dni ustawowo wolne zalicza się w całości do strefy
+# zalecanego poboru, „o ile urządzenia pomiarowo-rozliczeniowe na to pozwalają”;
+# tabela zakłada, że pozwalają (licznik zdalnego odczytu).  G12sezON zachowuje
+# godziny z 2026, a G13active przechodzi z harmonogramu miesięcznego na kwartalny,
+# taki sam jak strefy stawki jakościowej dla dużych odbiorców (pkt 2.2.2).
 # ---------------------------------------------------------------------------
 
 def _monthly_schedule(
     table: list[tuple[frozenset[int], list[tuple[Zone, int, int]]]],
+    weekdays: frozenset[int] | None = None,
 ) -> list[ZoneScheduleEntry]:
     """Flatten a per-month zone table into schedule entries.
 
     Ranges are (zone, start, end) on a 0–24 clock; a range through midnight is
-    written as two, e.g. 22–6 as (zone, 22, 24) and (zone, 0, 6).
+    written as two, e.g. 22–6 as (zone, 22, 24) and (zone, 0, 6).  weekdays
+    limits every entry to those days (None – every day).
     """
     return [
-        ZoneScheduleEntry(zone, start, end, months=months)
+        ZoneScheduleEntry(zone, start, end, weekdays=weekdays, months=months)
         for months, ranges in table
         for zone, start, end in ranges
     ]
@@ -1225,7 +1338,13 @@ def _monthly_schedule(
 
 _USE, _REST, _LIMIT = Zone.RECOMMENDED_USE, Zone.REMAINING, Zone.RECOMMENDED_LIMIT
 
-_G12SEZON_SCHEDULE = _monthly_schedule([
+_FREE_DAYS_RECOMMENDED_USE = ZoneScheduleEntry(_USE, 0, 24, weekdays=_WEEKEND)
+"""Od 2027: weekendy i dni ustawowo wolne w całości w strefie zalecanego poboru.
+
+Na końcu harmonogramu, po wpisach ograniczonych do dni roboczych – wywołanie
+bez dnia trafia wtedy w godziny dnia roboczego, nie w całą dobę poboru."""
+
+_G12SEZON_ZONES = [
     # Kwiecień–wrzesień: zalecany pobór 4–6 i 9–17
     (frozenset(range(4, 10)), [
         (_REST, 0, 4), (_USE, 4, 6), (_REST, 6, 9), (_USE, 9, 17), (_REST, 17, 24),
@@ -1234,7 +1353,14 @@ _G12SEZON_SCHEDULE = _monthly_schedule([
     (frozenset({10, 11, 12, 1, 2, 3}), [
         (_USE, 0, 6), (_REST, 6, 11), (_USE, 11, 13), (_REST, 13, 22), (_USE, 22, 24),
     ]),
-])
+]
+
+_G12SEZON_SCHEDULE = _monthly_schedule(_G12SEZON_ZONES)
+
+_G12SEZON_SCHEDULE_2027 = [
+    *_monthly_schedule(_G12SEZON_ZONES, weekdays=_WORKDAYS),
+    _FREE_DAYS_RECOMMENDED_USE,
+]
 
 _G13ACTIVE_SCHEDULE = _monthly_schedule([
     (frozenset({1}), [
@@ -1276,6 +1402,23 @@ _G13ACTIVE_SCHEDULE = _monthly_schedule([
     ]),
 ])
 
+_G13ACTIVE_SCHEDULE_2027 = [
+    *_monthly_schedule(
+        [
+            # I i IV kwartał: zalecany pobór 22–6, ograniczenie 6–10 i 15–22
+            (frozenset({1, 2, 3, 10, 11, 12}), [
+                (_USE, 0, 6), (_LIMIT, 6, 10), (_REST, 10, 15), (_LIMIT, 15, 22), (_USE, 22, 24),
+            ]),
+            # II i III kwartał: zalecany pobór 9–17, ograniczenie 6–9 i 17–22
+            (frozenset(range(4, 10)), [
+                (_REST, 0, 6), (_LIMIT, 6, 9), (_USE, 9, 17), (_LIMIT, 17, 22), (_REST, 22, 24),
+            ]),
+        ],
+        weekdays=_WORKDAYS,
+    ),
+    _FREE_DAYS_RECOMMENDED_USE,
+]
+
 _SEZON_ACTIVE_MONTHLY_2026 = MonthlyFees(
     network_fixed_1phase=9.59,
     network_fixed_3phase=14.56,
@@ -1290,8 +1433,8 @@ _SEZON_ACTIVE_MONTHLY_2026 = MonthlyFees(
 )
 
 
-def _contract_zones(variable_network: dict[Zone, float], quality: float) -> dict[Zone, ZonePricing]:
-    """Zone prices of a contract_energy group: distribution only, energy left at 0.0."""
+def _contract_zones_2026(variable_network: dict[Zone, float], quality: float) -> dict[Zone, ZonePricing]:
+    """Zone prices of a contract_energy group in 2026: distribution only, energy left at 0.0."""
     return {
         zone: ZonePricing(
             energy=0.0,
@@ -1304,10 +1447,18 @@ def _contract_zones(variable_network: dict[Zone, float], quality: float) -> dict
     }
 
 
-def _contract_group_2026(
-    name: str, variable_network: dict[Zone, float], schedule: list[ZoneScheduleEntry]
+def _contract_group(
+    name: str,
+    network_2026: dict[Zone, float],
+    schedule_2026: list[ZoneScheduleEntry],
+    network_2027: dict[Zone, float],
+    schedule_2027: list[ZoneScheduleEntry],
 ) -> TariffGroup:
-    """A contract_energy group for 2026, split where the quality rate and the subscription change."""
+    """A contract_energy group from 2026 on.
+
+    2026 is split where the quality rate and the subscription change; energy
+    is a 0.0 placeholder throughout.
+    """
     return TariffGroup(
         name=name,
         contract_energy=True,
@@ -1317,8 +1468,8 @@ def _contract_group_2026(
                 valid_from=date(2026, 1, 1),
                 valid_until=date(2026, 1, 31),
                 monthly=_SEZON_ACTIVE_MONTHLY_2026,
-                zones=_contract_zones(variable_network, 0.0331),
-                schedule=schedule,
+                zones=_contract_zones_2026(network_2026, 0.0331),
+                schedule=schedule_2026,
             ),
             # Luty–Grudzień 2026: stawka jakościowa 0.0332; od 1.10 bez abonamentu operatora
             *_operator_drops_subscription(
@@ -1326,24 +1477,39 @@ def _contract_group_2026(
                     valid_from=date(2026, 2, 1),
                     valid_until=date(2026, 12, 31),
                     monthly=_SEZON_ACTIVE_MONTHLY_2026,
-                    zones=_contract_zones(variable_network, 0.0332),
-                    schedule=schedule,
+                    zones=_contract_zones_2026(network_2026, 0.0332),
+                    schedule=schedule_2026,
                 )
+            ),
+            # 2027: nowa taryfa dystrybucyjna i strefy z weekendami w zalecanym poborze
+            TariffPeriod(
+                valid_from=date(2027, 1, 1),
+                valid_until=date(2027, 12, 31),
+                monthly=_household_monthly_2027(11.16, 16.03, seller_subscription=False),
+                zones={
+                    zone: _zone_2027(energy=0.0, variable_network=network)
+                    for zone, network in network_2027.items()
+                },
+                schedule=schedule_2027,
             ),
         ],
     )
 
 
-TARIFF_G12SEZON = _contract_group_2026(
+TARIFF_G12SEZON = _contract_group(
     "G12sezON",
     {_USE: 0.0913, _REST: 0.2779},
     _G12SEZON_SCHEDULE,
+    {_USE: 0.0895, _REST: 0.3570},
+    _G12SEZON_SCHEDULE_2027,
 )
 
-TARIFF_G13ACTIVE = _contract_group_2026(
+TARIFF_G13ACTIVE = _contract_group(
     "G13active",
     {_USE: 0.0730, _REST: 0.2456, _LIMIT: 0.3032},
     _G13ACTIVE_SCHEDULE,
+    {_USE: 0.0730, _REST: 0.2406, _LIMIT: 0.4567},
+    _G13ACTIVE_SCHEDULE_2027,
 )
 
 
@@ -1360,16 +1526,24 @@ TARIFF_G13ACTIVE = _contract_group_2026(
 #                z 22.12.2025 – NIE zatwierdzana przez URE), pkt 5.1:
 #                C11 0,8930 zł/kWh z akcyzą, obsługa handlowa 35,00 zł/mies.
 #                Wersja na styczeń 2026 nieznana, stąd początek tabeli 1.02.2026.
+#                Od 1.12.2026 taryfa Enea Sprzedaż sp. z o.o. (uchwała Zarządu
+#                nr 50/2026 z 5.11.2026), pkt 5.1: C11 1,0590 zł/kWh z akcyzą,
+#                obsługa handlowa 40,00 zł/mies.; obowiązuje też w 2027.
 #   Dystrybucja: pełna taryfa Enea Operator 2026 (załącznik do decyzji
 #                DRE.WRE.4211.52.11.2025.TG, skan): pkt 7.1 – stały 7,41 zł/kW/mies.,
 #                zmienny 0,2304 zł/kWh; pkt 7.3 – abonament jak G; jakościowa od
 #                1.02.2026 0,0332; OZE i kogeneracyjna jak G.  Od 1.10.2026 bez
 #                abonamentu (patrz wyżej); obsługa handlowa sprzedawcy zostaje.
+#                2027: taryfa Enea Operator (patrz „2027” wyżej), pkt 7.1 – stały
+#                7,58 zł/kW/mies., zmienny 0,2302 zł/kWh; jakościowa 0,0358 do 16 kW.
 #   Opłata mocowa: Informacja Prezesa URE nr 58/2025 – 0,2194 zł/kWh w 2026;
 #                nr 57/2025 – godziny 7:00–22:00 w dni robocze (Pn–Pt bez dni
 #                ustawowo wolnych).  AK = 1 dla nN do 16 kW; powyżej 16 kW
 #                współczynnik zależy od profilu poboru – tego tabela nie zna.
-#                2027 (nr 51/2026): stawki kwartalne 0,1925 / 0,2141 / 0,1984 / 0,1950.
+#                2027 (nr 51/2026, taryfa Enea Operator pkt 7.9): stawki kwartalne
+#                0,1925 / 0,2141 / 0,1984 / 0,1950, te same godziny (nr 50/2026).
+#   Nie modelujemy też stref stawki jakościowej, które od 2027 dotyczą C powyżej
+#   16 kW (taryfa Enea Operator pkt 2.2.2) – tabela ma jednostrefową.
 # ---------------------------------------------------------------------------
 
 _C11_SCHEDULE = [
@@ -1394,15 +1568,53 @@ _C11_MONTHLY_2026 = MonthlyFees(
 )
 
 
-def _c11_zone(capacity: float) -> ZonePricing:
-    """C11 price of one zone in 2026; the zones differ only by the capacity fee."""
+_C11_ENERGY_FROM_DECEMBER_2026 = 1.0540  # 1,0590 z akcyzą
+_C11_TRADE_FROM_DECEMBER_2026 = 40.00
+
+_C11_MONTHLY_2027 = MonthlyFees(
+    network_fixed_1phase=0.0,
+    network_fixed_3phase=0.0,
+    network_fixed_per_kw=7.58,
+    subscription_1m=0.0,
+    subscription_2m=0.0,
+    subscription_6m=0.0,
+    subscription_12m=0.0,
+    capacity_lt500=0.0,
+    capacity_500_1200=0.0,
+    capacity_1200_2800=0.0,
+    capacity_gt2800=0.0,
+    trade=_C11_TRADE_FROM_DECEMBER_2026,
+)
+
+
+def _c11_zone(capacity: float, energy: float = 0.8880) -> ZonePricing:
+    """C11 price of one zone in 2026; the zones differ only by the capacity fee.
+
+    energy: 0,8930 z akcyzą do 30.11.2026.
+    """
     return ZonePricing(
-        energy=0.8880,  # 0,8930 z akcyzą
+        energy=energy,
         variable_network=0.2304,
         quality=0.0332,
         oze=0.0073,
         cogeneration=0.0030,
         capacity=capacity,
+    )
+
+
+def _c11_quarter_2027(valid_from: date, valid_until: date, capacity: float) -> TariffPeriod:
+    """C11 in one quarter of 2027: the capacity fee per kWh changes every quarter."""
+    return TariffPeriod(
+        valid_from=valid_from,
+        valid_until=valid_until,
+        monthly=_C11_MONTHLY_2027,
+        zones={
+            Zone.CAPACITY_HOURS: _zone_2027(
+                _C11_ENERGY_FROM_DECEMBER_2026, variable_network=0.2302, capacity=capacity
+            ),
+            Zone.REMAINING: _zone_2027(_C11_ENERGY_FROM_DECEMBER_2026, variable_network=0.2302),
+        },
+        schedule=_C11_SCHEDULE,
     )
 
 
@@ -1414,7 +1626,7 @@ TARIFF_C11 = TariffGroup(
         *_operator_drops_subscription(
             TariffPeriod(
                 valid_from=date(2026, 2, 1),
-                valid_until=date(2026, 12, 31),
+                valid_until=date(2026, 11, 30),
                 monthly=_C11_MONTHLY_2026,
                 zones={
                     Zone.CAPACITY_HOURS: _c11_zone(0.2194),
@@ -1423,6 +1635,24 @@ TARIFF_C11 = TariffGroup(
                 schedule=_C11_SCHEDULE,
             )
         ),
+        # Grudzień 2026: nowa taryfa Enea Sprzedaż – droższa energia i obsługa handlowa
+        TariffPeriod(
+            valid_from=date(2026, 12, 1),
+            valid_until=date(2026, 12, 31),
+            monthly=replace(
+                _without_operator_subscription(_C11_MONTHLY_2026),
+                trade=_C11_TRADE_FROM_DECEMBER_2026,
+            ),
+            zones={
+                Zone.CAPACITY_HOURS: _c11_zone(0.2194, energy=_C11_ENERGY_FROM_DECEMBER_2026),
+                Zone.REMAINING: _c11_zone(0.0, energy=_C11_ENERGY_FROM_DECEMBER_2026),
+            },
+            schedule=_C11_SCHEDULE,
+        ),
+        _c11_quarter_2027(date(2027, 1, 1), date(2027, 3, 31), 0.1925),
+        _c11_quarter_2027(date(2027, 4, 1), date(2027, 6, 30), 0.2141),
+        _c11_quarter_2027(date(2027, 7, 1), date(2027, 9, 30), 0.1984),
+        _c11_quarter_2027(date(2027, 10, 1), date(2027, 12, 31), 0.1950),
     ],
 )
 

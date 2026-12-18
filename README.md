@@ -139,8 +139,17 @@ brutto historii nie mają — wybrane liczą koszt od tej chwili.
 | kwiecień–wrzesień | 04:00–06:00 i 09:00–17:00 | reszta doby |
 | październik–marzec | 22:00–06:00 i 11:00–13:00 | reszta doby |
 
-**G13active** — harmonogram zmienia się co miesiąc; poza podanymi godzinami są pozostałe
-godziny doby. Weekendy i święta nie mają znaczenia.
+Od 2027 soboty, niedziele i święta są w całości w strefie zalecanego poboru.
+
+**G13active** — poza podanymi godzinami są pozostałe godziny doby. Od 2027 harmonogram zmienia
+się co kwartał, a soboty, niedziele i święta są w całości w strefie zalecanego poboru:
+
+| Miesiące | Zalecany pobór (najtańsza) | Zalecane ograniczenie (najdroższa) |
+|----------|----------------------------|------------------------------------|
+| styczeń–marzec, październik–grudzień | 22–6 | 6–10, 15–22 |
+| kwiecień–wrzesień | 9–17 | 6–9, 17–22 |
+
+W 2026 harmonogram zmieniał się co miesiąc, a weekendy i święta nie miały znaczenia:
 
 | Miesiąc | Zalecany pobór (najtańsza) | Zalecane ograniczenie (najdroższa) |
 |---------|----------------------------|------------------------------------|
@@ -155,9 +164,20 @@ godziny doby. Weekendy i święta nie mają znaczenia.
 | grudzień | 23–6 | 7–10, 13–20 |
 
 **C11** — energia kosztuje tyle samo całą dobę, ale w dni robocze 7:00–22:00 dochodzi opłata
-mocowa od kWh (0,2194 zł/kWh netto w 2026). Dlatego C11 ma dwie strefy: **godziny opłaty
-mocowej** i **pozostałe godziny**. Opłata stała sieciowa to 7,41 zł × moc umowna miesięcznie.
-Integracja nie liczy opłat za energię bierną ani za przekroczenie mocy umownej.
+mocowa od kWh (0,2194 zł/kWh netto w 2026, w 2027 inna w każdym kwartale: 0,1925–0,2141).
+Dlatego C11 ma dwie strefy: **godziny opłaty mocowej** i **pozostałe godziny**. Opłata stała
+sieciowa to 7,41 zł (od 2027 7,58 zł) × moc umowna miesięcznie. Integracja nie liczy opłat za
+energię bierną ani za przekroczenie mocy umownej.
+
+## Ceny na 2027
+
+Dystrybucja według taryfy Enea Operator na 2027. Nowej taryfy sprzedaży Enea Sprzedaż URE
+jeszcze nie zatwierdził (stan na 18.12.2026) — do tego czasu obowiązuje dotychczasowa, więc
+w G11, G12 i G12w cena energii i abonament sprzedawcy są takie jak w grudniu 2026. Gdy nowa
+taryfa wejdzie w życie, wyjdzie aktualizacja integracji.
+
+C11 liczy energię z taryfy Enea Sprzedaż dla firm, obowiązującej od 1.12.2026
+(1,0590 zł/kWh z akcyzą, obsługa handlowa 40 zł/mies.).
 
 ## Ceny z lat 2024–2025
 

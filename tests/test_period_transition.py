@@ -15,10 +15,11 @@ import pytest
 from homeassistant.util import dt as dt_util
 
 from custom_components.enea_prices import sensor as prices_sensor
+from custom_components.enea_prices.tariffs import TARIFFS
 
 JANUARY = datetime.date(2026, 1, 15)
 FEBRUARY = datetime.date(2026, 2, 15)
-BEYOND_THE_TABLE = datetime.date(2027, 1, 1)
+BEYOND_THE_TABLE = max(p.valid_until for p in TARIFFS["G12w"].periods) + datetime.timedelta(days=1)
 
 QUALITY_IN_JANUARY = 0.0331
 QUALITY_FROM_FEBRUARY = 0.0332

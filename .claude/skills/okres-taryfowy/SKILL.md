@@ -34,7 +34,7 @@ i `months: frozenset[int] | None` (1–12; None=każdy miesiąc). Oba filtry dzi
 kończy się o 22, a żaden wpis się tam nie zaczyna.
 
 `MonthlyFees.trade` — miesięczna opłata sprzedawcy: opłata handlowa oferty (`with_price_changes`),
-obsługa handlowa C11 (35,00 z taryfy Enea S.A.), a w grupach G11/G12/G12w od 2.12.2026 abonament z taryfy
+obsługa handlowa C11 (35,00 z taryfy Enea S.A., od 1.12.2026 40,00 z taryfy Enea Sprzedaż), a w grupach G11/G12/G12w od 2.12.2026 abonament z taryfy
 URE (5,30; prosument 7,94 w `trade_prosumer`, `for_prosumer` przepisuje go do `trade`, gdy wpis ma
 `prosumer`). Jedno pole, bo Enea pobiera jedno albo drugie — klient oferty z opłatą handlową abonamentu
 nie płaci (komunikat Enei) — a `enea` liczy je w części „sprzedaż energii”, jak faktura.
@@ -69,21 +69,32 @@ w komentarzu obok wpisu. Szczegóły mechanizmu i progi dokładności — w kome
 **G12sezON** – sezonowa, strefy z taryfy Enea Operator 2026 (pkt 2.2.10):
 - **Zalecany pobór** (Zone.RECOMMENDED_USE): IV–IX 04–06 i 09–17; X–III 22–06 i 11–13
 - **Pozostałe godziny** (Zone.REMAINING): reszta doby
+- Od 2027 (pkt 2.2.1.10): te same godziny w dni robocze, a soboty, niedziele i dni ustawowo wolne
+  w całości w zalecanym poborze
 
-**G13active** – trzy strefy, harmonogram inny w każdym miesiącu (pkt 2.2.11, tabela w `tariffs.py`).
-Uwaga: październik ma pozostałe godziny 23–07, nie 23–06.
+**G13active** – trzy strefy. W 2026 harmonogram inny w każdym miesiącu (pkt 2.2.11, tabela
+w `tariffs.py`; październik ma pozostałe godziny 23–07, nie 23–06). Od 2027 kwartalny (pkt 2.2.1.1,
+ten sam co strefy stawki jakościowej z pkt 2.2.2): I i IV kw. pobór 22–6, ograniczenie 6–10 i 15–22,
+pozostałe 10–15; II i III kw. pobór 9–17, ograniczenie 6–9 i 17–22, pozostałe 22–6; weekendy i święta
+jak w G12sezON.
 
 **C11** – energia jedna całą dobę; strefy rozdzielają tylko opłatę mocową od kWh
-(0,2194 zł/kWh w 2026, Informacja Prezesa URE nr 58/2025):
+(0,2194 zł/kWh w 2026, Informacja Prezesa URE nr 58/2025; 2027 kwartalnie 0,1925 / 0,2141 /
+0,1984 / 0,1950, nr 51/2026 — osobny `TariffPeriod` na każdy kwartał):
 - **Godziny opłaty mocowej** (Zone.CAPACITY_HOURS): Pon–Pt 07:00–22:00, bez dni ustawowo wolnych
-  (Informacja nr 57/2025; na 2027 te same godziny, stawki kwartalne — nr 50/2026 i 51/2026)
+  (Informacja nr 57/2025; na 2027 te same godziny, nr 50/2026)
 - **Pozostałe godziny** (Zone.REMAINING): reszta doby, weekendy i święta
 
-G12sezON i G13active nie rozróżniają dni roboczych — święta nie mają znaczenia.
+W 2026 G12sezON i G13active nie rozróżniały dni roboczych — święta nie miały znaczenia. Od 2027
+wpisy harmonogramu mają `weekdays=_WORKDAYS`, a na końcu stoi `_FREE_DAYS_RECOMMENDED_USE`
+(cała doba Sob–Nd) — święto w dzień roboczy trafia do niego przez `has_weekday_schedule`. Kolejność
+ma znaczenie: wywołanie bez `day` trafia w pierwszy pasujący wpis, czyli godziny dnia roboczego.
+Taryfa zalicza weekendy do poboru „o ile urządzenia pomiarowo-rozliczeniowe na to pozwalają” —
+tabela zakłada licznik zdalnego odczytu.
 G11pewna i G12as **celowo nieobsługiwane**: ich stawka sieciowa zależy od zużycia w okresie
 (próg 250 kWh / zużycie sprzed roku), czego `enea_prices` nie zna.
 
-## Święta (G12w, C11)
+## Święta (G12w, C11, od 2027 G12sezON i G13active)
 
 Pakiet `holidays` w wersji z `manifest.json`. Święta pobiera `polish_holidays(year)`
 w `tariffs.py` — `country_holidays("PL", years=[year])` pod `@lru_cache`, wołane
@@ -109,8 +120,10 @@ netto, niezależnie od okresu rozliczeniowego). W październiku i listopadzie ni
 (potwierdzone fakturą). Okresy 2026 dzielą na tych datach `_operator_drops_subscription` (C11, G12sezON,
 G13active) i `_subscription_moves_to_seller` (G11, G12, G12w) — strefy i ceny bez zmian, więc sensory
 „Taryfa obowiązuje od/do” pokazują 1.10 i 2.12. Pole „prosument” (`CONF_PROSUMER`, brak klucza = nie)
-formularz pokazuje tylko grupom z `TariffGroup.prices_prosumers_apart`. Na 2027: abonament sprzedawcy
-przyjdzie z nową taryfą Enea Sprzedaż.
+formularz pokazuje tylko grupom z `TariffGroup.prices_prosumers_apart`. W 2027 abonament sprzedawcy
+5,30 / 7,94 trwa do zatwierdzenia nowej taryfy Enea Sprzedaż (`_household_monthly_2027`:
+`seller_subscription=True` dla G11/G12/G12w, `False` dla grup z umowy — inaczej formularz
+G12sezON pokazałby pole „prosument”).
 
 ## Dodawanie okresu albo grupy
 
@@ -137,6 +150,12 @@ Zaktualizuj sekcję „Źródła danych” niżej i indeks `docs/decyzje-ure/REA
   brutto → dzielić przez 1,23 (bez odejmowania akcyzy).
 - ⚠️ OZE, kogeneracyjna i mocowa są w **zł/MWh**, tabela trzyma **zł/kWh** — dziel przez 1000
   (6,18 zł/MWh = 0.00618). Kontrola: przelicz tabelę na brutto i porównaj z brutto z wyciągu.
+- **Pełna taryfa Enea Operator** jest w Biuletynie Branżowym URE (bip.ure.gov.pl, „Taryfy opublikowane
+  w RRRR r.”) już w dniu decyzji, zanim operator.enea.pl wystawi wyciąg — to skan z uszkodzoną warstwą
+  tekstu. Renderować strony `uv run --with pymupdf` i czytać jako obraz (2027: strona taryfy N = strona
+  PDF N+2; spis treści na PDF 4, stawki w rozdz. 7, strefy w pkt 2.2).
+- **Stawka jakościowa** operatora = stawka PSE dla odbiorców ryczałtowych × współczynnik k_ok z taryfy
+  PSE (2027: 35,24 × 1,01625 = 35,8 zł/MWh → 0,0358). Komunikat URE podaje stawkę PSE, nie operatora.
 - PDF-y: Read na całym pliku działa (bez `pages`), alternatywnie `uv run --with pypdf`.
 - G12sezON, G13active, G11pewna, G12as są **tylko** w taryfie dystrybucyjnej Enea Operator; taryfa sprzedaży URE ich nie obejmuje.
 
@@ -165,6 +184,26 @@ Opłata mocowa zawieszona 1.01–30.06.2025; opłata przejściowa jeszcze obowi�
 
 Decyzje Prezesa URE dla taryf sprzedaży Enea S.A. (PDF) — `docs/decyzje-ure/`, indeks w `README.md`
 tego katalogu.
+
+**2027, wszystkie grupy — dystrybucja**: taryfa Enea Operator, decyzja DRE.WRE.4211.34.2026.TG
+z 17.12.2026 (Biuletyn Branżowy URE nr 223/2026, https://bip.ure.gov.pl/download/3/21395/EneaOperator.pdf).
+Pkt 7.1 C11 7,58 zł/kW/mies. / 0,2302; pkt 7.2 G11 9,06/11,96 / 0,2406, G12 11,16/16,03 /
+0,2723·0,0895, G12w 18,28/27,48 / 0,2647·0,0797; pkt 7.4 G12sezON 11,16/16,03 / pozostałe 0,3570,
+pobór 0,0895; pkt 7.5 G13active 11,16/16,03 / ograniczenie 0,4567, pozostałe 0,2406, pobór 0,0730;
+pkt 7.6 jakościowa 0,0358 (G na nN, C do 16 kW; C powyżej 16 kW ma od 2027 trzy strefy — nie
+modelujemy); pkt 7.7 OZE 6,40 zł/MWh; pkt 7.8 kogeneracyjna 3,41 zł/MWh; pkt 7.9 mocowa (ryczałty G
+jak 2026, C kwartalnie). Bez abonamentu i bez opłaty przejściowej.
+
+**2027, G11/G12/G12w — sprzedaż**: taryfy Enea Sprzedaż na 2027 URE nie zatwierdził 17.12.2026
+(postępowanie w toku, jak Energa-Obrót); do jego zakończenia obowiązuje dotychczasowa taryfa
+(komunikat URE z 17.12.2026), więc okres 2027 ma ceny energii z 2026 i abonament 5,30 / 7,94.
+**Po zatwierdzeniu nowej taryfy podzielić okresy 2027 w dniu jej wejścia w życie.**
+
+**Od 1.12.2026, C11 — sprzedaż**: „Taryfa dla energii elektrycznej dla Klientów z grup taryfowych
+A, B, C, R” Enea Sprzedaż sp. z o.o. (uchwała Zarządu nr 50/2026 z 5.11.2026), pkt 5.1: 1,0590 zł/kWh
+z akcyzą, obsługa handlowa 40,00 zł/mies.; z dodatkową informacją o cenach brutto —
+https://www.enea.pl/media/10917/taryfa-abcrod-0112-2026-z-info-dodatkpdf.pdf (lista na
+enea.pl/biznes/pliki-do-pobrania). Bez daty końca — obowiązuje też w 2027.
 
 **2026, G12sezON/G13active** — tylko dystrybucja: wyciąg z taryfy Enea Operator (decyzja
 DRE.WRE.4211.52.11.2025.TG z 17.12.2025), strefy pkt 2.2.10–2.2.11, stawki pkt 7.5–7.6

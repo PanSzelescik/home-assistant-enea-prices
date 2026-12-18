@@ -28,6 +28,7 @@ from ha_instance import (  # noqa: F401 - clock, database, triggers and hass are
 
 SEPTEMBER_30 = date(2026, 9, 30)
 OCTOBER_1 = date(2026, 10, 1)
+NOVEMBER_30 = date(2026, 11, 30)
 DECEMBER_1 = date(2026, 12, 1)
 DECEMBER_2 = date(2026, 12, 2)
 DECEMBER_31 = date(2026, 12, 31)
@@ -71,16 +72,22 @@ def test_a_prosumer_pays_the_higher_rate(tariff: str) -> None:
 def test_only_the_ure_tariff_groups_charge_prosumers_apart() -> None:
     """G12sezON and G13active are priced by offers only; C11 keeps its trade fee."""
     assert [name for name, group in TARIFFS.items() if group.prices_prosumers_apart] == URE_TARIFF_GROUPS
-    assert _monthly(TARIFFS["C11"], DECEMBER_31).trade == 35.00
-    assert _monthly(build_tariff("C11", None, 12.0, prosumer=True), DECEMBER_31).trade == 35.00
+    assert _monthly(TARIFFS["C11"], NOVEMBER_30).trade == 35.00
+    assert _monthly(build_tariff("C11", None, 12.0, prosumer=True), NOVEMBER_30).trade == 35.00
+    assert _monthly(build_tariff("C11", None, 12.0, prosumer=True), DECEMBER_31).trade == 40.00
 
 
 @pytest.mark.parametrize("tariff", [*URE_TARIFF_GROUPS, "G12sezON", "G13active", "C11"])
 def test_only_the_monthly_fees_change_at_the_splits(tariff: str) -> None:
-    """Prices, schedule and the other fees run on unchanged across 1.10 and 2.12."""
+    """Prices, schedule and the other fees run on unchanged across 1.10 and 2.12.
+
+    C11 only up to 30.11: Enea Sprzedaż's tariff for the C groups changed its
+    prices on 1.12.2026 (test_tariffs_2027.py).
+    """
     group = TARIFFS[tariff]
+    last_day = NOVEMBER_30 if tariff == "C11" else DECEMBER_31
     before, october, december = (
-        group.get_period_for_date(day) for day in (SEPTEMBER_30, OCTOBER_1, DECEMBER_31)
+        group.get_period_for_date(day) for day in (SEPTEMBER_30, OCTOBER_1, last_day)
     )
     assert before is not None and october is not None and december is not None
 

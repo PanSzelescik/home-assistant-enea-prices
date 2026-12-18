@@ -26,7 +26,7 @@ G12W_2026_GROSS = {Zone.PEAK: 1.1937, Zone.OFF_PEAK: 0.5858}
 
 WEDNESDAY = datetime.date(2026, 6, 3)
 SATURDAY = datetime.date(2026, 6, 6)
-BEYOND_THE_TABLE = datetime.date(2027, 1, 1)
+BEYOND_THE_TABLE = max(p.valid_until for p in TARIFFS["G12w"].periods) + datetime.timedelta(days=1)
 
 
 @pytest.mark.parametrize("zone", sorted(G12W_2026_GROSS), ids=str)
